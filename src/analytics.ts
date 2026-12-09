@@ -1,5 +1,6 @@
 import type { PostHog } from 'posthog-js';
 import type { Game } from './game.ts';
+import { playerId, playerName, whenNamed } from './player.ts';
 
 // Chave pública do projeto PostHog (phc_...), vinda do build. Sem chave (dev local) nada é enviado.
 const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
@@ -28,6 +29,8 @@ export function setupAnalytics(game: Game, dev: boolean): void {
       },
     });
     ph = posthog;
+    const name = playerName();
+    if (name) posthog.identify(playerId(), { name });
     for (const [e, p] of queue.splice(0)) posthog.capture(e, p);
   });
 
@@ -60,6 +63,8 @@ export function setupAnalytics(game: Game, dev: boolean): void {
       beacon,
     );
   };
+
+  whenNamed((name) => ph?.identify(playerId(), { name }));
 
   game.onLeave = () => end('left');
   const prevLoad = game.onLoad;

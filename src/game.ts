@@ -22,7 +22,7 @@ import {
 } from './render/draw.ts';
 import { Fx } from './render/fx.ts';
 import { drawHud } from './render/hud.ts';
-import { computeLayout, cx, cy, type Layout } from './render/layout.ts';
+import { computeLayout, cx, cy, type Insets, type Layout } from './render/layout.ts';
 import { writeSave } from './save.ts';
 import { INTROS, introFor, introSeen, markIntroSeen, type Intro } from './intro.ts';
 
@@ -42,6 +42,7 @@ export class Game {
   debug = false;
   private fx = new Fx();
   private layout: Layout = computeLayout(1, 1, 6, 8);
+  private inset: Insets = { top: 0, bottom: 0 };
   private index = 0;
   private level!: Level;
   private rots: Rots = [];
@@ -87,7 +88,7 @@ export class Game {
   onWin: (() => void) | null = null;
   onLoad: (() => void) | null = null;
   onLeave: (() => void) | null = null; // antes de trocar de fase (a anterior ainda está carregada)
-  onIntro: ((intro: Intro | null) => void) | null = null; // cartão de texto (HTML)
+  onIntro: ((intro: { intro: Intro; cell: Cell } | null) => void) | null = null; // cartão de texto (HTML)
   onState: (() => void) | null = null;
   onAllComplete: (() => void) | null = null;
   unlockAll = false; // modo desenvolvedor: todas as fases liberadas
@@ -153,7 +154,14 @@ export class Game {
         dir: 1,
       };
     }
-    this.onIntro?.(this.intro && INTROS[this.intro.id]!);
+    const cur = this.intro;
+    this.onIntro?.(cur && { intro: INTROS[cur.id]!, cell: this.level.cells[cur.cell]! });
+  }
+
+  // Peça apresentada na metade de baixo da tela: o cartão vai para cima.
+  get introLow(): boolean {
+    const c = this.intro && this.level.cells[this.intro.cell];
+    return c ? cy(this.layout, c.y) > this.size.h * 0.52 : false;
   }
 
   get introActive(): boolean {
@@ -360,9 +368,10 @@ export class Game {
     writeSave({ level: this.index, muted: this.synth.muted, done: [...this.done] });
   }
 
-  resize(w: number, h: number): void {
+  resize(w: number, h: number, inset: Insets = this.inset): void {
     this.size = { w, h };
-    this.layout = computeLayout(w, h, this.level.w, this.level.h);
+    this.inset = inset;
+    this.layout = computeLayout(w, h, this.level.w, this.level.h, inset);
   }
 
   setMuted(m: boolean): void {

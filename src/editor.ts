@@ -8,7 +8,7 @@ import { expand, GRID } from './core/grid.ts';
 import { countSolutions, MAX_SPACE, searchSpace } from './core/solver.ts';
 import { baseStates, isPiece, placeCells, railOf, rotOf, startRots, trace } from './core/trace.ts';
 import type { Cell, Color, Dir, Level, Rail } from './core/types.ts';
-import { drawPieces, drawRails, type PieceView } from './render/draw.ts';
+import { pieceIcon } from './render/icon.ts';
 import type { Game } from './game.ts';
 import { githubToken, publishEdits, setGithubToken } from './github.ts';
 import fileEdits from './levels/edits.json';
@@ -406,36 +406,6 @@ const ITEMS: [PlaceTool | 'rail', string, Cell][] = [
   ['wall', 'Wall', { x: 0, y: 0, t: 'wall' }],
   ['rail', 'Rail', { x: 0, y: 0, t: 'mirror', rail: { axis: 'x', len: 2 } }],
 ];
-
-const ICON_VIEW: PieceView = {
-  mirrorAngle: () => -Math.PI / 4,
-  filterColor: () => ({ from: 0, to: 0, k: 1 }),
-  targetFill: () => 0,
-  targetReceived: () => 0,
-  prismAngle: () => -Math.PI / 2,
-  gateOpen: () => false,
-  bender: () => ({ from: 0, to: 0, k: 1 }),
-  charge: () => 0,
-  autoPhase: 0,
-  darkHit: () => false,
-  time: 0,
-};
-
-function pieceIcon(cell: Cell, size: number): HTMLCanvasElement {
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-  const ctx = canvas.getContext('2d')!;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const rail = railOf(cell);
-  const n = rail?.len ?? 1;
-  const cellPx = size / (n === 1 ? 1.15 : n + 0.3);
-  const l = { cell: cellPx, ox: (size - cellPx * n) / 2, oy: (size - cellPx) / 2, w: size, h: size };
-  drawRails(ctx, l, [cell]);
-  drawPieces(ctx, l, [cell], ICON_VIEW);
-  return canvas;
-}
 
 export const EDIT_ICON = svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>');
 

@@ -561,6 +561,30 @@ body:not([data-screen='game']) #fb {
   opacity: 0.35;
   text-decoration: line-through;
 }
+#name-modal {
+  z-index: 20;
+}
+#name-input {
+  margin: 0 6px 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#name-input:focus {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+#name-skip {
+  color: var(--dim) !important;
+  font-size: 12px !important;
+}
 #mini-panel[hidden],
 #dev-panel[hidden] {
   display: none;
@@ -773,44 +797,92 @@ body:not([data-screen='game']) #editor {
   text-align: center;
 }
 
-/* Apresentação de peça nova: cartão discreto (o destaque na peça é desenhado no canvas). */
+/* Apresentação de peça nova: cartão por cima do jogo (a grade não muda de tamanho), longe da peça
+   destacada no canvas: embaixo, ou em cima quando a peça está na metade de baixo. */
 #intro {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
-  width: min(320px, calc(100% - 40px));
-  padding: 13px 18px 14px;
-  text-align: center;
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(340px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 14px 18px 14px 14px;
+  background: rgba(16, 17, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--ink);
   font-family: var(--font);
   pointer-events: none;
   transform: translateX(-50%);
   animation: intro-in 0.5s ease-out 0.7s both;
 }
+#intro.top {
+  bottom: auto;
+  top: calc(var(--hud-y) + 58px);
+}
 #intro[hidden],
 body:not([data-screen='game']) #intro {
   display: none;
 }
+body.intro-on #actions,
+body.intro-on .step {
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+}
+.intro-icon canvas {
+  display: block;
+  width: 54px;
+  height: 54px;
+}
+.intro-body {
+  min-width: 0;
+  text-align: left;
+}
 .intro-title {
-  margin-bottom: 6px;
-  font-size: 11px;
-  letter-spacing: 0.26em;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--dim);
 }
 .intro-text {
   font-size: 15px;
+  font-weight: 300;
   line-height: 1.38;
+}
+.intro-tap {
+  margin-top: 8px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+  animation: intro-tap 2.4s ease-in-out 2s infinite;
+}
+@keyframes intro-tap {
+  50% {
+    opacity: 0.45;
+  }
 }
 @keyframes intro-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translate(-50%, 8px);
   }
   to {
     opacity: 1;

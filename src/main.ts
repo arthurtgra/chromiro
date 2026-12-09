@@ -6,6 +6,7 @@ import levelsJson from './levels/levels.json';
 import { Feedback, feedbackEnabled, setupDev, setupFeedback } from './feedback.ts';
 import { setupMenu } from './menu.ts';
 import { applyEdits, EDIT_ICON, setupEditor } from './editor.ts';
+import { pieceIcon } from './render/icon.ts';
 import { loadSave } from './save.ts';
 import { setupAnalytics, trackAction } from './analytics.ts';
 import '@fontsource-variable/outfit';
@@ -36,18 +37,15 @@ const fb = feedbackEnabled() ? new Feedback() : null;
 game.unlockAll = fb !== null;
 if (fb) (CONFIG.layout as { bottom: number }).bottom = 80; // espaço para a barra de feedback no canto inferior
 const introEl = document.querySelector<HTMLElement>('#intro')!;
-// Enquanto a apresentação está aberta, a grade sobe e encolhe um pouco para o cartão caber embaixo dela.
-let introSpace = 0;
-game.onIntro = (intro) => {
-  introEl.hidden = intro === null;
-  const L = CONFIG.layout as { bottom: number };
-  L.bottom -= introSpace;
-  introSpace = intro ? CONFIG.intro.cardSpace : 0;
-  L.bottom += introSpace;
-  game.relayout();
-  if (!intro) return;
-  introEl.querySelector('.intro-title')!.textContent = intro.title;
-  introEl.querySelector('.intro-text')!.textContent = intro.text;
+// Cartão por cima do jogo (a grade fica do mesmo tamanho), com o desenho da peça apresentada.
+game.onIntro = (it) => {
+  introEl.hidden = it === null;
+  document.body.classList.toggle('intro-on', it !== null);
+  if (!it) return;
+  introEl.classList.toggle('top', game.introLow);
+  introEl.querySelector('.intro-icon')!.replaceChildren(pieceIcon(it.cell, 54));
+  introEl.querySelector('.intro-title')!.textContent = it.intro.title;
+  introEl.querySelector('.intro-text')!.textContent = it.intro.text;
   introEl.style.animation = 'none';
   void introEl.offsetWidth; // reinicia a animação de entrada
   introEl.style.animation = '';
@@ -79,20 +77,36 @@ if (fb && ed) {
 
 setupAnalytics(game, fb !== null);
 
+// Barra de status, recorte da câmera e barra de navegação: o Android com o app instalado (e o iPhone)
+// desenha a página por baixo delas (viewport-fit=cover). Medidas pelo CSS, que é quem conhece env().
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText =
+  'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+document.body.append(safeProbe);
+
 function resize(): void {
   // Densidade limitada: iPhone tem 3x; 2x é quase igual na tela e desenha ~55% menos pixels.
   const dpr = Math.min(CONFIG.maxDpr, window.devicePixelRatio || 1);
-  const w = window.innerWidth;
+  const w = document.documentElement.clientWidth || window.innerWidth;
   const h = window.innerHeight;
+  const cs = getComputedStyle(safeProbe);
+  const inset = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   canvas.style.width = `${w}px`;
   canvas.style.height = `${h}px`;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  game.resize(w, h);
+  document.documentElement.style.setProperty('--hud-y', `${CONFIG.hud.y + inset.top}px`);
+  game.resize(w, h, inset);
+  introEl.classList.toggle('top', game.introLow);
 }
+// O app instalado no Android às vezes informa o tamanho final só depois de abrir: mede de novo.
 window.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('resize', resize);
+screen.orientation?.addEventListener('change', () => setTimeout(resize, 120));
+window.addEventListener('pageshow', resize);
 resize();
+setTimeout(resize, 300);
 
 function renderMute(): void {
   muteBtn.classList.toggle('muted', game.synth.muted);
@@ -127,7 +141,6 @@ const next = document.querySelector<HTMLButtonElement>('#next')!;
 const undoBtn = document.querySelector<HTMLButtonElement>('#undo')!;
 const resetBtn = document.querySelector<HTMLButtonElement>('#reset')!;
 const hintBtn = document.querySelector<HTMLButtonElement>('#hint')!;
-document.documentElement.style.setProperty('--hud-y', `${CONFIG.hud.y}px`);
 document.documentElement.style.setProperty('--step-dx', `${CONFIG.hud.stepDx}px`);
 for (const [btn, d] of [
   [prev, -1],

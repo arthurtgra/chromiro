@@ -1,5 +1,6 @@
 import type { Game } from './game.ts';
 import { difficultyHue } from './config.ts';
+import { nameAsked, playerName, savePlayerName } from './player.ts';
 
 type Screen = 'home' | 'levels' | null;
 
@@ -22,13 +23,43 @@ export function setupMenu(game: Game, startOnHome: boolean, mark?: (i: number) =
   $('#logo').innerHTML = `<img src="${import.meta.env.BASE_URL}logo.webp" alt="" width="640" height="640" decoding="async" />`;
   let back: Screen = null;
 
+  const nameModal = $<HTMLElement>('#name-modal');
+  const nameInput = $<HTMLInputElement>('#name-input');
+  let afterName: (() => void) | null = null;
+
   const syncPause = (): void => {
-    game.paused = screen !== null || !mini.hidden || !complete.hidden;
+    game.paused = screen !== null || !mini.hidden || !complete.hidden || !nameModal.hidden;
   };
 
   const closeModals = (): void => {
     complete.hidden = true;
   };
+
+  const askName = (then: () => void): void => {
+    afterName = then;
+    nameInput.value = playerName() ?? '';
+    nameModal.hidden = false;
+    syncPause();
+    setTimeout(() => nameInput.focus(), 60);
+  };
+  const closeName = (name: string | null): void => {
+    savePlayerName(name);
+    nameInput.blur();
+    nameModal.hidden = true;
+    const f = afterName;
+    afterName = null;
+    syncPause();
+    f?.();
+  };
+  $('#name-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    game.synth.uiSelect();
+    closeName(nameInput.value);
+  });
+  $('#name-skip').addEventListener('click', () => {
+    game.synth.uiTap();
+    closeName(null);
+  });
 
   const setMini = (open: boolean): void => {
     mini.hidden = !open;
@@ -95,11 +126,16 @@ export function setupMenu(game: Game, startOnHome: boolean, mark?: (i: number) =
       else if (go === 'home') show('home');
       else if (go === 'back') show(back);
       else if (go === 'close') setMini(false);
+      else if (go === 'name') {
+        setMini(false);
+        askName(() => {});
+      }
     });
   }
   $('#play').addEventListener('click', () => {
     game.synth.uiSelect();
-    show(null);
+    if (nameAsked()) show(null);
+    else askName(() => show(null));
   });
   $('#complete-replay').addEventListener('click', () => {
     game.synth.uiSelect();
@@ -143,6 +179,6 @@ export function setupMenu(game: Game, startOnHome: boolean, mark?: (i: number) =
       }
       setMini(Boolean(mini.hidden));
     },
-    isOverlayOpen: () => screen !== null || !mini.hidden || !complete.hidden,
+    isOverlayOpen: () => screen !== null || !mini.hidden || !complete.hidden || !nameModal.hidden,
   };
 }

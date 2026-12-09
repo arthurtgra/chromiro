@@ -342,7 +342,6 @@ export const CONFIG = {
     pressMs: 260, // o dedo fantasma aparecendo antes do toque
     releaseMs: 520, // e se desfazendo depois
     touch: 0.32, // opacidade do dedo fantasma
-    cardSpace: 96, // px a mais embaixo da grade para o cartão de texto
   },
 
   layout: { pad: 16, top: 116, bottom: 64 },
@@ -350,7 +349,9 @@ export const CONFIG = {
     family: '"Outfit Variable", "SF Pro Display", system-ui, sans-serif',
     numberPx: 60,
     numberWeight: 200,
-    glow: { width: 14, steps: 8, alpha: 0.045 }, // brilho do número: contornos do mais largo ao mais fino, cada um bem fraco
+    // Brilho do número: desfoque (raio em px), espessura do traço que vira brilho, força da cor da fase e
+    // das cópias R/G/B que orbitam o número (orbit px, orbitSpeed rad/s), respiração e reforço na vitória.
+    glow: { radius: 14, body: 7, accent: 0.5, rgb: 0.2, orbit: 3, orbitSpeed: 0.9, breathe: 1.6, win: 0.8 },
     stepDx: 74, // distância das setas (fase anterior/seguinte) ao centro do número
     y: 50,
     appearMs: 650,
