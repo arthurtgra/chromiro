@@ -4,18 +4,6 @@ import type { Cell, Color, Dir, Segment } from '../core/types.ts';
 import { cut, reachedEnd, visibleLength, type BeamPlan, type Front } from './beams.ts';
 import { cx, cy, type Layout } from './layout.ts';
 
-// Conjuntos visuais das peças, para comparar (prévia com ?look=). 'now' = como está.
-// halo: força do brilho neon; line: espessura única dos contornos (px); neutral: cor das peças sem cor.
-type LookName = 'now' | 'neon' | 'glass' | 'flat';
-export const look = { set: 'now' as LookName };
-const LOOKS: Record<LookName, { halo: number; line: number; neutral: string }> = {
-  now: { halo: 1, line: 0, neutral: '#ffffff' },
-  neon: { halo: 1.25, line: 2.6, neutral: '#dfe8ff' },
-  glass: { halo: 0.3, line: 1.6, neutral: '#e1eeff' },
-  flat: { halo: 0, line: 2.2, neutral: '#d6deec' },
-};
-const LK = (): (typeof LOOKS)[LookName] => LOOKS[look.set];
-
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 
@@ -857,7 +845,7 @@ function neonRing(ctx: Ctx, x: number, y: number, r: number, col: string, w: num
   ctx.clip('evenodd');
   ctx.globalCompositeOperation = 'lighter';
   for (const [mul, a] of T.neonHalo) {
-    ctx.globalAlpha = a * glow * LK().halo;
+    ctx.globalAlpha = a * glow;
     ctx.lineWidth = w * mul;
     ctx.strokeStyle = col;
     ctx.beginPath();
@@ -946,7 +934,7 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   const shown = wrong ? got : (lastGot.get(id) ?? got); // a cor errada continua no disco enquanto some
   const jx = wv > 0 ? Math.sin(time * 38) * r * 0.05 * wv : 0;
   const cxp = x + jx;
-  const w = look.set === 'now' ? CONFIG.piece.stroke * T.ringWidth : LK().line;
+  const w = CONFIG.piece.stroke * T.ringWidth;
   const inner = r - w / 2;
   const comps = COMPONENTS.filter((c) => (need & c) !== 0);
   const slices: Color[] = comps.length === 2 ? [comps[0]!, comps[1]!, comps[0]!, comps[1]!] : [...comps];
@@ -980,6 +968,22 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.globalAlpha = T.sliceOff + (T.sliceOn - T.sliceOff) * k;
     ctx.fillStyle = mix(lightColor(c), col, m);
   });
+  if (slices.length > 1) {
+    // Divisórias na cor do alvo entre as fatias: as cores não encostam umas nas outras.
+    const n = slices.length;
+    const start = (n === 4 ? -Math.PI / 2 - Math.PI / 4 : -Math.PI / 2 - Math.PI / n) + spin;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w * T.seam;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) {
+      const a = start + (k * TAU) / n;
+      ctx.moveTo(cxp, y);
+      ctx.lineTo(cxp + Math.cos(a) * inner, y + Math.sin(a) * inner);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'round';
+  }
   if (m > 0) {
     // Fusão: um disco inteiro na cor do alvo cobre as fatias, sem emendas no fim.
     ctx.globalAlpha = m;
@@ -1078,7 +1082,7 @@ function drawEmitter(ctx: Ctx, x: number, y: number, c: number, dir: Dir, color:
   const col = lightColor(color);
   const [dx, dy] = DELTA[dir];
   const pulse = 0.5 + 0.5 * Math.sin(time * TAU * E.pulseHz);
-  const w = look.set === 'now' ? T.ringWidth * E.neonWidth : LK().line;
+  const w = T.ringWidth * E.neonWidth;
   const glow = 0.8 + 0.4 * pulse;
   const b = E.body * c;
   ctx.save();
@@ -1130,7 +1134,7 @@ function neonStroke(ctx: Ctx, path: Path2D, col: string, w: number, glow: number
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const [mul, a] of T.neonHalo) {
-    ctx.globalAlpha = a * glow * LK().halo;
+    ctx.globalAlpha = a * glow;
     ctx.lineWidth = w * mul;
     ctx.strokeStyle = col;
     ctx.stroke(path);
@@ -1143,7 +1147,6 @@ function neonStroke(ctx: Ctx, path: Path2D, col: string, w: number, glow: number
   ctx.strokeStyle = col;
   ctx.lineWidth = w;
   ctx.stroke(path);
-  if (LK().halo === 0) return;
   ctx.strokeStyle = mix(col, '#ffffff', T.neonCore);
   ctx.lineWidth = w * 0.38;
   ctx.stroke(path);
@@ -1303,20 +1306,6 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(a);
-        if (look.set === 'neon' || look.set === 'flat') {
-          const bar = new Path2D();
-          bar.moveTo(-hl + ht, 0);
-          bar.lineTo(hl - ht, 0);
-          if (look.set === 'flat') {
-            ctx.strokeStyle = LK().neutral;
-            ctx.lineWidth = ht * 2;
-            ctx.stroke(bar);
-          } else neonStroke(ctx, bar, LK().neutral, ht * 1.6, 1);
-          ctx.restore();
-          ctx.lineWidth = p.stroke;
-          ctx.strokeStyle = p.color;
-          break;
-        }
         ctx.beginPath();
         ctx.roundRect(-hl, -ht, hl * 2, ht * 2, M.corner * c);
         // Fundo sólido: o vidro do espelho não deixa ver o feixe por dentro.
@@ -1361,23 +1350,6 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
         const t = p.splitterGap * c * 1.2;
         const nx = -Math.sin(a) * t;
         const ny = Math.cos(a) * t;
-        if (look.set !== 'now') {
-          const front = new Path2D();
-          front.moveTo(x - ux + nx, y - uy + ny);
-          front.lineTo(x + ux + nx, y + uy + ny);
-          neonStroke(ctx, front, lightColor(cell.color), LK().line, 1);
-          ctx.globalAlpha = 0.6;
-          ctx.strokeStyle = LK().neutral;
-          ctx.lineWidth = LK().line * 0.5;
-          ctx.beginPath();
-          ctx.moveTo(x - ux - nx, y - uy - ny);
-          ctx.lineTo(x + ux - nx, y + uy - ny);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-          ctx.lineWidth = p.stroke;
-          ctx.strokeStyle = p.color;
-          break;
-        }
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -1426,14 +1398,6 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
         ctx.globalAlpha = 0.9;
         ctx.lineWidth = 1.2;
         for (const sgn of [1, -1]) {
-          if (look.set !== 'now') {
-            ctx.globalAlpha = 1;
-            const ln = new Path2D();
-            ln.moveTo(x - ux + nx * sgn, y - uy + ny * sgn);
-            ln.lineTo(x + ux + nx * sgn, y + uy + ny * sgn);
-            neonStroke(ctx, ln, LK().neutral, LK().line * 0.6, 0.7);
-            continue;
-          }
           ctx.beginPath();
           ctx.moveTo(x - ux + nx * sgn, y - uy + ny * sgn);
           ctx.lineTo(x + ux + nx * sgn, y + uy + ny * sgn);
@@ -1466,33 +1430,13 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
         g.addColorStop(1, rgba(col, CONFIG.filterGlass[1]));
         ctx.fillStyle = g;
         ctx.fill();
-        if (look.set !== 'now') {
-          const hex = new Path2D();
-          for (let i = 0; i < 6; i++) {
-            const a = rot + (i * TAU) / 6;
-            hex.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-          }
-          hex.closePath();
-          neonStroke(ctx, hex, col, LK().line, 1);
-          ctx.lineWidth = p.stroke;
-        } else {
-          ctx.strokeStyle = col;
-          ctx.stroke();
-        }
+        ctx.strokeStyle = col;
+        ctx.stroke();
         ctx.strokeStyle = p.color;
         break;
       }
       case 'wall': {
         // Bloco: placa lisa e escura com contorno fino, no mesmo estilo do lançador (sem degradê nem sombra).
-        if (look.set !== 'now') {
-          const s = 0.66 * c;
-          const box = new Path2D();
-          box.roundRect(x - s / 2, y - s / 2, s, s, s * 0.2);
-          neonStroke(ctx, box, mix(LK().neutral, CONFIG.target.core, 0.5), LK().line * 0.8, 0.4, CONFIG.target.core);
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = p.stroke;
-          break;
-        }
         const s = p.wallSize * c;
         ctx.fillStyle = CONFIG.emitter.fill;
         ctx.strokeStyle = 'rgba(255,255,255,0.42)';
@@ -1854,19 +1798,7 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
           ctx.fill();
         }
         ctx.fillStyle = glass;
-        if (look.set !== 'flat') ctx.fill();
-        if (look.set !== 'now') {
-          const edge = new Path2D();
-          for (let k = 0; k < 3; k++) {
-            const t = a + (k * 2 * Math.PI) / 3;
-            edge.lineTo(x + Math.cos(t) * s, y + Math.sin(t) * s);
-          }
-          edge.closePath();
-          neonStroke(ctx, edge, LK().neutral, LK().line, 0.8);
-          ctx.lineWidth = p.stroke;
-          ctx.strokeStyle = p.color;
-          break;
-        }
+        ctx.fill();
         tri(s);
         ctx.stroke();
         break;

@@ -199,6 +199,7 @@ export const CONFIG = {
     litNeon: 0.6, // quanto o neon cresce aceso
     pulseHz: 0.8,
     fadeS: 0.12, // entrada/saída das cores e do estado de cor errada
+    seam: 0.55, // divisórias entre as fatias, relativas à espessura do anel
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
