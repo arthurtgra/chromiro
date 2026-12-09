@@ -181,6 +181,7 @@ export const CONFIG = {
   prismLit: { gain: 1.8, lift: 0.16 }, // prisma aceso: degradê do vidro multiplicado, e um véu branco por baixo
   mirrorSpinMs: 80,
   filterSwapMs: 160,
+  filterGlass: [0.42, 0.16] as const, // tinta do vidro do filtro (centro, borda) sobre fundo opaco
   pulse: { ms: 450, radius: 0.9 },
   targetFillMs: 450, // fusão das fatias na cor do alvo
   // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com

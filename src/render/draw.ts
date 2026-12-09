@@ -1373,10 +1373,14 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
           ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
         }
         ctx.closePath();
-        ctx.globalAlpha = 0.28;
-        ctx.fillStyle = col;
+        // Vidro opaco: a emenda das cores fica escondida dentro dele; a luz entra de um lado e sai do outro.
+        ctx.fillStyle = CONFIG.target.core;
         ctx.fill();
-        ctx.globalAlpha = 1;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, rgba(col, CONFIG.filterGlass[0]));
+        g.addColorStop(1, rgba(col, CONFIG.filterGlass[1]));
+        ctx.fillStyle = g;
+        ctx.fill();
         ctx.strokeStyle = col;
         ctx.stroke();
         ctx.strokeStyle = p.color;
