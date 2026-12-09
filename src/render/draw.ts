@@ -969,10 +969,10 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.fillStyle = mix(lightColor(c), col, m);
   });
   if (slices.length > 1) {
-    // Divisórias na cor do alvo entre as fatias: as cores não encostam umas nas outras.
+    // Divisórias escuras entre as fatias: as cores não encostam umas nas outras.
     const n = slices.length;
     const start = (n === 4 ? -Math.PI / 2 - Math.PI / 4 : -Math.PI / 2 - Math.PI / n) + spin;
-    ctx.strokeStyle = col;
+    ctx.strokeStyle = T.core;
     ctx.lineWidth = w * T.seam;
     ctx.lineCap = 'butt';
     ctx.beginPath();
