@@ -74,12 +74,13 @@ export const CONFIG = {
 
   // Lançador de luz, medidas em fração da célula.
   emitter: {
-    body: 0.22, // meia largura do corpo
-    radius: 0.35, // arredondamento, fração do corpo
-    lens: 0.07, // espessura da lente na face de saída
-    halo: 0.45, // brilho só em volta da lente, em células
-    fill: '#0e0c1a',
-    tinted: true, // corpo na cor que o lançador emite
+    body: 0.21, // meia largura do corpo
+    radius: 0.32, // arredondamento, fração do corpo
+    core: 0.66, // miolo aceso, fração do corpo
+    nozzle: [0.65, 0.44] as const, // bico: comprimento e meia altura, frações do corpo
+    neonWidth: 1.4, // contorno, relativo ao anel do alvo
+    halo: 0.32, // brilho na boca do bico, em células
+    fill: '#0e0c1a', // placa das paredes
     pulseHz: 0.6,
   },
 

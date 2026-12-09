@@ -1062,45 +1062,82 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   ctx.lineWidth = CONFIG.piece.stroke;
 }
 
-// Lançador: corpo escuro arredondado, liso, e uma lente acesa na face de saída. A luz nasce da lente.
+// Lançador no estilo dos alvos: quadrado com contorno neon na cor da luz, miolo aceso (claro no centro,
+// escurecendo para a borda) e um bico curto na face de saída, de onde a luz nasce. Brilho pulsa devagar.
 function drawEmitter(ctx: Ctx, x: number, y: number, c: number, dir: Dir, color: Color, time: number): void {
   const E = CONFIG.emitter;
-  const col = CONFIG.colors[color];
+  const T = CONFIG.target;
+  const col = lightColor(color);
   const [dx, dy] = DELTA[dir];
-  const b = E.body * c;
   const pulse = 0.5 + 0.5 * Math.sin(time * TAU * E.pulseHz);
-
+  const w = T.ringWidth * E.neonWidth;
+  const glow = 0.8 + 0.4 * pulse;
+  const b = E.body * c;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy, dx));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  const halo = ctx.createRadialGradient(b, 0, 0, b, 0, E.halo * c);
-  halo.addColorStop(0, col);
-  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  const [len, half] = E.nozzle;
+  const nozzle = new Path2D();
+  nozzle.moveTo(b, -b * half);
+  nozzle.lineTo(b * (1 + len), -b * half);
+  nozzle.lineTo(b * (1 + len), b * half);
+  nozzle.lineTo(b, b * half);
+  neonStroke(ctx, nozzle, col, w, glow, T.core);
+
+  const body = new Path2D();
+  body.roundRect(-b, -b, b * 2, b * 2, b * E.radius);
+  neonStroke(ctx, body, col, w, glow, T.core);
+
+  const h = b * E.core;
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, h * 1.4);
+  g.addColorStop(0, mix(col, '#ffffff', 0.5));
+  g.addColorStop(0.5, col);
+  g.addColorStop(1, mix(col, T.core, 0.55));
+  ctx.fillStyle = g;
+  ctx.globalAlpha = 0.75 + 0.2 * pulse;
+  ctx.beginPath();
+  ctx.roundRect(-h, -h, h * 2, h * 2, h * E.radius);
+  ctx.fill();
+
+  const mouth = b * (1 + len);
+  const halo = ctx.createRadialGradient(mouth, 0, 0, mouth, 0, E.halo * c);
+  halo.addColorStop(0, rgba(col, 0.2 + 0.1 * pulse));
+  halo.addColorStop(1, rgba(col, 0));
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.18 + 0.1 * pulse;
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(b, 0, E.halo * c, 0, TAU);
-  ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-
-  ctx.globalAlpha = 1;
-  // tinted: corpo pintado da cor que emite (escurecida), contorno na cor; lente clareada.
-  ctx.fillStyle = E.tinted ? mix(E.fill, col, 0.38) : E.fill;
-  ctx.strokeStyle = E.tinted ? col : 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = CONFIG.piece.stroke;
-  ctx.beginPath();
-  ctx.roundRect(-b, -b, b * 2, b * 2, b * E.radius);
-  ctx.fill();
-  ctx.stroke();
-
-  const t = E.lens * c;
-  ctx.fillStyle = E.tinted ? mix(col, '#ffffff', 0.55) : col;
-  ctx.beginPath();
-  ctx.roundRect(b - t / 2, -b * 0.7, t, b * 1.4, t / 2);
+  ctx.arc(mouth, 0, E.halo * c, 0, TAU);
   ctx.fill();
   ctx.restore();
+}
+
+// Traço neon num caminho qualquer: halo somado, traço na cor e fio claro no meio (mesmo tubo dos alvos).
+// O halo é desenhado antes do miolo escuro, que o cobre por dentro.
+function neonStroke(ctx: Ctx, path: Path2D, col: string, w: number, glow: number, fill?: string): void {
+  const T = CONFIG.target;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [mul, a] of T.neonHalo) {
+    ctx.globalAlpha = a * glow;
+    ctx.lineWidth = w * mul;
+    ctx.strokeStyle = col;
+    ctx.stroke(path);
+  }
+  ctx.restore();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+  }
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
+  ctx.stroke(path);
+  ctx.strokeStyle = mix(col, '#ffffff', T.neonCore);
+  ctx.lineWidth = w * 0.38;
+  ctx.stroke(path);
 }
 
 export function mix(a: string, b: string, k: number): string {
