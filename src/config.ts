@@ -196,6 +196,7 @@ export const CONFIG = {
     litRadius: 1.45, // raio desse brilho, em raios do anel
     litNeon: 0.6, // quanto o neon cresce aceso
     pulseHz: 0.8,
+    fadeS: 0.12, // entrada/saída das cores e do estado de cor errada
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos

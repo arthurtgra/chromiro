@@ -897,21 +897,55 @@ function pizza(ctx: Ctx, x: number, y: number, rad: number, slices: readonly Col
 // Alvo: anel neon na cor exigida e, dentro, uma pizza opaca com as cores que a formam. Cada cor que chega
 // acende a sua fatia na hora; quando a última chega, as fatias giram e se fundem na cor do alvo e o neon
 // pulsa. Cor errada: anel tracejado tremendo, a cor que chega no meio e um X.
+// Valores que mudam aos poucos (fatia acendendo, alvo aceso, cor errada): vão até o alvo em fadeS segundos.
+const tween = new Map<string, { v: number; t: number }>();
+const lastGot = new Map<string, number>();
+const colorTween = new Map<string, { from: string; to: string; at: number }>();
+// Cor que passa de uma para outra em fadeS (a cor errada no meio do alvo trocando).
+function tweenColor(key: string, to: string, time: number): string {
+  let s = colorTween.get(key);
+  if (!s) colorTween.set(key, (s = { from: to, to, at: time }));
+  const k = Math.min(1, Math.max(0, (time - s.at) / CONFIG.target.fadeS));
+  if (s.to !== to) {
+    s.from = mix(s.from, s.to, k);
+    s.to = to;
+    s.at = time;
+    return s.from;
+  }
+  return k >= 1 ? to : mix(s.from, to, k);
+}
+function approach(key: string, target: number, time: number): number {
+  const s = tween.get(key);
+  if (!s) {
+    tween.set(key, { v: target, t: time });
+    return target;
+  }
+  const step = Math.min(0.1, Math.max(0, time - s.t)) / CONFIG.target.fadeS;
+  s.t = time;
+  s.v = s.v < target ? Math.min(target, s.v + step) : Math.max(target, s.v - step);
+  return s.v;
+}
+
 function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got: number, fill: number, time: number): void {
   const T = CONFIG.target;
   const col = lightColor(need);
   const extra = got & ~need & 7;
   const wrong = extra !== 0;
-  const jx = wrong ? Math.sin(time * 38) * r * 0.05 : 0;
+  const id = `${Math.round(x)},${Math.round(y)}`;
+  // Entradas e saídas suaves: cada estado vai de 0 a 1 (e volta) em CONFIG.target.fadeS.
+  const wv = approach(`${id}|wrong`, wrong ? 1 : 0, time);
+  if (wrong) lastGot.set(id, got);
+  const shown = wrong ? got : (lastGot.get(id) ?? got); // a cor errada continua no disco enquanto some
+  const jx = wv > 0 ? Math.sin(time * 38) * r * 0.05 * wv : 0;
   const cxp = x + jx;
   const w = CONFIG.piece.stroke * T.ringWidth;
   const inner = r - w / 2;
   const comps = COMPONENTS.filter((c) => (need & c) !== 0);
   const slices: Color[] = comps.length === 2 ? [comps[0]!, comps[1]!, comps[0]!, comps[1]!] : [...comps];
   // Fusão: as fatias giram um passo e cada uma vai para a cor do alvo.
-  const m = fill * fill * (3 - 2 * fill);
+  const m = approach(`${id}|lit`, fill * fill * (3 - 2 * fill), time);
 
-  if (fill > 0) {
+  if (m > 0) {
     const R = r * T.litRadius;
     const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, R);
     g.addColorStop(0, col);
@@ -927,17 +961,15 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   }
 
   // Miolo opaco: o feixe que chega por baixo não aparece dentro do alvo.
-  if (!wrong) {
-    ctx.fillStyle = T.core;
-    ctx.beginPath();
-    ctx.arc(cxp, y, inner, 0, TAU);
-    ctx.fill();
-  }
+  ctx.fillStyle = T.core;
+  ctx.beginPath();
+  ctx.arc(cxp, y, inner, 0, TAU);
+  ctx.fill();
 
   const spin = slices.length > 1 ? m * (TAU / slices.length) : 0;
-  if (!wrong) pizza(ctx, cxp, y, inner, slices, spin, (c) => {
-    const on = (got & c) !== 0 || fill > 0;
-    ctx.globalAlpha = on ? T.sliceOn : T.sliceOff;
+  pizza(ctx, cxp, y, inner, slices, spin, (c) => {
+    const k = approach(`${id}|${c}`, (got & c) !== 0 || fill > 0 ? 1 : 0, time);
+    ctx.globalAlpha = T.sliceOff + (T.sliceOn - T.sliceOff) * k;
     ctx.fillStyle = mix(lightColor(c), col, m);
   });
   if (m > 0) {
@@ -949,7 +981,7 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  if (wrong) {
+  if (wv > 0) {
     // Cor errada: anel tracejado girando e tremendo, a cor que chega no meio e um X.
     ctx.save();
     ctx.setLineDash([r * 0.42, r * 0.28]);
@@ -957,22 +989,23 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = col;
     for (const [mul, a] of T.neonHalo) {
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = a * wv;
       ctx.lineWidth = w * mul;
       ctx.beginPath();
       ctx.arc(cxp, y, r, 0, TAU);
       ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = wv;
     ctx.lineWidth = w;
     ctx.beginPath();
     ctx.arc(cxp, y, r, 0, TAU);
     ctx.stroke();
     ctx.restore();
     // Miolo e disco da cor que chega, com brilho próprio.
-    const gc = lightColor(got as Color);
+    const gc = tweenColor(`${id}|gc`, lightColor(shown as Color), time);
     const dr = r * 0.6;
+    ctx.globalAlpha = wv;
     ctx.fillStyle = T.core;
     ctx.beginPath();
     ctx.arc(cxp, y, inner, 0, TAU);
@@ -982,7 +1015,7 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     const halo = ctx.createRadialGradient(cxp, y, dr * 0.5, cxp, y, inner);
     halo.addColorStop(0, gc);
     halo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.35 * wv;
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(cxp, y, inner, 0, TAU);
@@ -991,12 +1024,12 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     const body = ctx.createRadialGradient(cxp, y - dr * 0.3, 0, cxp, y, dr);
     body.addColorStop(0, mix(gc, '#ffffff', 0.35));
     body.addColorStop(1, gc);
-    ctx.globalAlpha = 0.95;
+    ctx.globalAlpha = 0.95 * wv;
     ctx.fillStyle = body;
     ctx.beginPath();
     ctx.arc(cxp, y, dr, 0, TAU);
     ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = wv;
     // X de pontas arredondadas pintado com o fundo da fase: parece um furo, mas a luz não aparece nele.
     const d = r * 0.3;
     const xPath = new Path2D();
@@ -1017,10 +1050,14 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.strokeStyle = paint;
     ctx.lineWidth = w * 1.5;
     ctx.stroke(xPath);
-  } else {
-    // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
+    ctx.globalAlpha = 1;
+  }
+  if (wv < 1) {
+    // Aceso: o neon pulsa devagar, como um tubo ligado.
     const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU));
-    neonRing(ctx, x, y, r, col, w, 1 + live * T.litNeon);
+    ctx.globalAlpha = 1 - wv;
+    neonRing(ctx, x, y, r, col, w, (1 + live * T.litNeon) * (1 - wv));
+    ctx.globalAlpha = 1;
   }
   ctx.lineWidth = CONFIG.piece.stroke;
 }
