@@ -927,13 +927,15 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   }
 
   // Miolo opaco: o feixe que chega por baixo não aparece dentro do alvo.
-  ctx.fillStyle = T.core;
-  ctx.beginPath();
-  ctx.arc(cxp, y, inner, 0, TAU);
-  ctx.fill();
+  if (!wrong) {
+    ctx.fillStyle = T.core;
+    ctx.beginPath();
+    ctx.arc(cxp, y, inner, 0, TAU);
+    ctx.fill();
+  }
 
   const spin = slices.length > 1 ? m * (TAU / slices.length) : 0;
-  pizza(ctx, cxp, y, inner, slices, spin, (c) => {
+  if (!wrong) pizza(ctx, cxp, y, inner, slices, spin, (c) => {
     const on = (got & c) !== 0 || fill > 0;
     ctx.globalAlpha = on ? T.sliceOn : T.sliceOff;
     ctx.fillStyle = mix(lightColor(c), col, m);
@@ -968,24 +970,41 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.arc(cxp, y, r, 0, TAU);
     ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = T.core;
-    ctx.beginPath();
-    ctx.arc(cxp, y, inner, 0, TAU);
-    ctx.fill();
-    // Cor que chega: disco aceso com brilho próprio, como o neon do anel.
+    // Miolo e disco com um X vazado: pelo X se vê o fundo.
     const gc = lightColor(got as Color);
     const dr = r * 0.6;
+    const len = r * 0.34 * Math.SQRT2; // do centro à ponta de cada braço
+    const a = w * 0.75; // meia largura do braço
+    const cross: [number, number][] = [];
+    for (let k = 0; k < 4; k++) {
+      const t = Math.PI / 4 + (k * Math.PI) / 2; // braço na diagonal
+      const [ux, uy, vx, vy] = [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)];
+      cross.push([cxp + ux * len - vx * a, y + uy * len - vy * a], [cxp + ux * len + vx * a, y + uy * len + vy * a]);
+      const t2 = t + Math.PI / 4; // canto entre este braço e o próximo
+      cross.push([cxp + Math.cos(t2) * a * Math.SQRT2, y + Math.sin(t2) * a * Math.SQRT2]);
+    }
+    const area = cross.reduce((acc, [px, py], k) => {
+      const [qx, qy] = cross[(k + 1) % cross.length]!;
+      return acc + px * qy - qx * py;
+    }, 0);
+    if (area > 0) cross.reverse(); // sentido contrário ao do círculo: vira furo com a regra nonzero
+    const holed = new Path2D();
+    holed.arc(cxp, y, inner, 0, TAU);
+    holed.closePath();
+    cross.forEach(([px, py], k) => (k === 0 ? holed.moveTo(px, py) : holed.lineTo(px, py)));
+    holed.closePath();
     ctx.save();
+    ctx.clip(holed);
+    ctx.fillStyle = T.core;
+    ctx.fillRect(cxp - inner, y - inner, inner * 2, inner * 2);
     ctx.globalCompositeOperation = 'lighter';
     const halo = ctx.createRadialGradient(cxp, y, dr * 0.5, cxp, y, inner);
     halo.addColorStop(0, gc);
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(cxp, y, inner, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillRect(cxp - inner, y - inner, inner * 2, inner * 2);
+    ctx.globalCompositeOperation = 'source-over';
     const body = ctx.createRadialGradient(cxp, y - dr * 0.3, 0, cxp, y, dr);
     body.addColorStop(0, mix(gc, '#ffffff', 0.35));
     body.addColorStop(1, gc);
@@ -994,29 +1013,7 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.beginPath();
     ctx.arc(cxp, y, dr, 0, TAU);
     ctx.fill();
-    ctx.globalAlpha = 1;
-    // X vazado, em tubo neon: só o contorno na cor do alvo (o meio mostra o disco por baixo).
-    const d = r * 0.34;
-    const xPath = new Path2D();
-    xPath.moveTo(cxp - d, y - d);
-    xPath.lineTo(cxp + d, y + d);
-    xPath.moveTo(cxp + d, y - d);
-    xPath.lineTo(cxp - d, y + d);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.25;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w * 3;
-    ctx.stroke(xPath);
     ctx.restore();
-    ctx.strokeStyle = mix(col, '#ffffff', 0.3);
-    ctx.lineWidth = w * 2;
-    ctx.stroke(xPath);
-    ctx.strokeStyle = gc;
-    ctx.lineWidth = w * 1.05;
-    ctx.stroke(xPath);
   } else {
     // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
     const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU));
