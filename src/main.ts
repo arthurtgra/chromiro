@@ -88,7 +88,11 @@ function resize(): void {
   // Densidade limitada: iPhone tem 3x; 2x é quase igual na tela e desenha ~55% menos pixels.
   const dpr = Math.min(CONFIG.maxDpr, window.devicePixelRatio || 1);
   const w = document.documentElement.clientWidth || window.innerWidth;
-  const h = window.innerHeight;
+  // iPhone com o app na tela inicial: ao abrir, innerHeight vem sem a altura da barra de status e
+  // sobrava uma faixa vazia embaixo. Em retrato, a tela inteira é screen.height.
+  const iosApp = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const portrait = window.innerHeight >= w;
+  const h = iosApp && portrait ? Math.max(window.innerHeight, screen.height) : window.innerHeight;
   const cs = getComputedStyle(safeProbe);
   const inset = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
   canvas.width = Math.round(w * dpr);

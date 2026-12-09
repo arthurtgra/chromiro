@@ -11,6 +11,9 @@ body {
 }
 
 #game {
+  position: fixed;
+  top: 0;
+  left: 0;
   display: block;
   touch-action: none;
 }
