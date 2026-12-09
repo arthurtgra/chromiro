@@ -841,6 +841,12 @@ export function lightColor(c: Color): string {
 function neonRing(ctx: Ctx, x: number, y: number, r: number, col: string, w: number, glow: number): void {
   const T = CONFIG.target;
   ctx.save();
+  // Halo só para fora: por dentro ele clareava a borda da pizza e o centro parecia ter uma sombra.
+  const reach = r + w * Math.max(...T.neonHalo.map(([mul]) => mul));
+  ctx.beginPath();
+  ctx.rect(x - reach, y - reach, reach * 2, reach * 2);
+  ctx.arc(x, y, r - w / 2, 0, TAU, true);
+  ctx.clip('evenodd');
   ctx.globalCompositeOperation = 'lighter';
   for (const [mul, a] of T.neonHalo) {
     ctx.globalAlpha = a * glow;
