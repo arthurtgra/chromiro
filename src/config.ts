@@ -184,7 +184,7 @@ export const CONFIG = {
   filterSwapMs: 160,
   filterGlass: [0.42, 0.16] as const, // tinta do vidro do filtro (centro, borda) sobre fundo opaco
   pulse: { ms: 450, radius: 0.9 },
-  targetFillMs: 450, // fusão das fatias na cor do alvo
+  targetFillMs: 650, // fusão das fatias na cor do alvo
   // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com
   // pizza de cores (opacidade da fatia que chega / que falta) e o pulso quando aceso.
   target: {
