@@ -656,7 +656,7 @@ export class Game {
     }
 
     // Cada alvo reage no instante em que a luz toca o anel (raio ringRadius), não o centro.
-    const got = arrived(this.plan, this.fronts(CONFIG.piece.ringRadius));
+    const got = this.received();
     let down = false;
     for (const t of this.level.cells) {
       if (t.t !== 'target') continue;
@@ -727,7 +727,7 @@ export class Game {
     const seen = visibleSegments(this.plan, front);
     drawPrismGlow(ctx, l, placeCells(this.level, this.rots), seen, style, this.drawnCells());
     drawBeams(ctx, l, this.plan, front, fading, style);
-    const got = arrived(this.plan, this.fronts(CONFIG.piece.ringRadius));
+    const got = this.received();
     drawRails(ctx, l, this.level.cells, seen);
     drawLinks(ctx, l, this.drawnCells());
     drawFibers(ctx, l, this.level.cells, this.plan, this.fronts());
@@ -739,7 +739,7 @@ export class Game {
       },
       targetFill: (x, y) => {
         const at = this.litAt.get(key(x, y));
-        return at === undefined ? 0 : easeOut(clamp01((this.now - at) / CONFIG.targetFillMs));
+        return at === undefined ? 0 : clamp01((this.now - at) / CONFIG.targetFillMs); // linear: o desenho faz as etapas
       },
       targetReceived: (x, y) => got[key(x, y)] ?? 0,
       charge: (x, y, ms) => {
@@ -845,6 +845,18 @@ export class Game {
     );
   }
 
+
+  // Cores que chegam em cada alvo agora: a luz nova que já tocou o anel e a antiga que ainda não acabou
+  // de recolher (ao tocar num filtro, o alvo só muda quando a cauda da luz antiga passa por ele).
+  private received(): Record<string, number> {
+    const got = arrived(this.plan, this.fronts(CONFIG.piece.ringRadius));
+    for (const f of this.fades) {
+      if (this.retracted(f) >= segLen(f.seg) - CONFIG.piece.ringRadius - 0.15) continue; // folga: não soma com a nova
+      const k = key(f.seg.x2, f.seg.y2);
+      got[k] = (got[k] ?? 0) | f.seg.color;
+    }
+    return got;
+  }
 
   private retracted(f: { at: number; off: number }): number {
     return ((this.now - f.at) / 1000) * CONFIG.beam.retractSpeed - f.off;

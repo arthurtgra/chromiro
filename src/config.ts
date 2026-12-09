@@ -112,7 +112,7 @@ export const CONFIG = {
       width: 0.04,
       alpha: 0.95,
       taper: 0.38, // células até a amplitude cheia, a partir do começo e do fim do feixe
-      junctionBlend: 0.7, // células para a onda que atravessa um filtro chegar à fase da nova cor
+      junctionBlend: 0.26, // células para a onda que atravessa um filtro chegar à fase da nova cor (dentro do filtro)
       step: 0.05, // resolução da curva, em células
       // Aura: cada onda repetida larga e fraca (segue a onda) + uma deriva lenta, mais aberta, que respira.
       // Quanto as ondas de cada mistura puxam para a cor da mistura (0 = cores puras, 1 = tudo da mistura).
@@ -182,7 +182,7 @@ export const CONFIG = {
   mirrorSpinMs: 80,
   filterSwapMs: 160,
   pulse: { ms: 450, radius: 0.9 },
-  targetFillMs: 110,
+  targetFillMs: 560, // destaque da última cor + fusão das fatias na cor do alvo
   // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com
   // pizza de cores (opacidade da fatia que chega / que falta) e o pulso quando aceso.
   target: {
@@ -196,6 +196,10 @@ export const CONFIG = {
     litRadius: 1.45, // raio desse brilho, em raios do anel
     litNeon: 0.6, // quanto o neon cresce aceso
     pulseHz: 0.8,
+    sliceInS: 0.16, // clarão da fatia quando a cor dela chega
+    flash: 0.6, // quanto esse clarão puxa para o branco
+    hold: 0.3, // fração de targetFillMs com a última cor em destaque antes da fusão
+    wrongDisc: 0.42, // disco da cor que sobra, em raios do miolo
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
