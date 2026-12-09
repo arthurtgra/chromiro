@@ -863,9 +863,9 @@ function neonRing(ctx: Ctx, x: number, y: number, r: number, col: string, w: num
   ctx.stroke();
 }
 
-// Alvo: anel neon na cor exigida e, dentro, uma pizza com as cores que a formam (uma fatia por cor;
-// cor pura = disco inteiro). Fatia cuja cor já chega acende; as que faltam ficam apagadas. Aceso, o disco
-// enche na cor da luz. Cor errada (sobra componente): disco + X e anel tracejado tremendo.
+// Alvo: anel neon na cor exigida e, dentro, uma pizza opaca com as cores que a formam (uma fatia por cor,
+// duas cores em X, cor pura = disco inteiro). Fatia cuja cor já chega acende; as que faltam ficam
+// apagadas. Aceso, o disco enche na cor da luz e o neon pulsa. Cor errada (sobra componente): disco + X e anel tracejado tremendo.
 function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got: number, fill: number, time: number): void {
   const T = CONFIG.target;
   const col = lightColor(need);
@@ -874,18 +874,26 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   const w = CONFIG.piece.stroke * T.ringWidth;
 
   if (fill > 0) {
-    const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2);
+    const R = r * T.litRadius;
+    const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, R);
     g.addColorStop(0, col);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = T.litGlow * fill;
+    ctx.globalAlpha = T.litGlow * fill * (0.7 + 0.3 * Math.sin(time * T.pulseHz * TAU));
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, r * 2, 0, TAU);
+    ctx.arc(x, y, R, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
+
+  // Miolo opaco: o feixe que chega por baixo não aparece dentro do alvo.
+  const inner = r - w / 2;
+  ctx.fillStyle = T.core;
+  ctx.beginPath();
+  ctx.arc(x + jx, y, inner, 0, TAU);
+  ctx.fill();
 
   if (wrong) {
     ctx.lineWidth = w;
@@ -912,40 +920,38 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.lineTo(x + jx - d, y + d);
     ctx.stroke();
   } else {
-    neonRing(ctx, x, y, r, col, w, 1 + fill);
     if (fill < 1) {
+      // Pizza sem vãos ocupando o miolo todo. Duas cores: em X (fatias opostas da mesma cor).
       const comps = COMPONENTS.filter((c) => (need & c) !== 0);
-      const pr = r * T.pizza;
-      const gap = comps.length > 1 ? T.sliceGap : 0;
-      for (let i = 0; i < comps.length; i++) {
-        const c = comps[i]!;
+      const slices = comps.length === 2 ? [comps[0]!, comps[1]!, comps[0]!, comps[1]!] : comps;
+      const n = slices.length;
+      const start = n === 4 ? -Math.PI / 2 - Math.PI / 4 : -Math.PI / 2 - Math.PI / n;
+      for (let k = 0; k < n; k++) {
+        const c = slices[k]!;
         const on = (got & c) !== 0;
-        const a0 = -Math.PI / 2 + (i * TAU) / comps.length;
-        const a1 = a0 + TAU / comps.length;
+        const a0 = start + (k * TAU) / n;
         ctx.globalAlpha = (1 - fill) * (on ? T.sliceOn : T.sliceOff);
         ctx.fillStyle = lightColor(c);
         ctx.beginPath();
-        if (comps.length === 1) ctx.arc(x, y, pr, 0, TAU);
+        if (n === 1) ctx.arc(x, y, inner, 0, TAU);
         else {
-          // Afastar a fatia do centro abre um vão de largura constante entre as fatias.
-          const mid = (a0 + a1) / 2;
-          const off = (gap * pr) / 2 / Math.sin(Math.PI / comps.length);
-          const ox = x + Math.cos(mid) * off;
-          const oy = y + Math.sin(mid) * off;
-          ctx.moveTo(ox, oy);
-          ctx.arc(ox, oy, pr - off, a0, a1);
+          ctx.moveTo(x, y);
+          ctx.arc(x, y, inner, a0, a0 + TAU / n);
           ctx.closePath();
         }
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
-  }
-  if (fill > 0) {
-    ctx.fillStyle = mix(col, '#ffffff', 0.25);
-    ctx.beginPath();
-    ctx.arc(x, y, r * T.pizza * fill, 0, TAU);
-    ctx.fill();
+    if (fill > 0) {
+      ctx.fillStyle = mix(col, '#ffffff', 0.2);
+      ctx.beginPath();
+      ctx.arc(x, y, inner * fill, 0, TAU);
+      ctx.fill();
+    }
+    // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
+    const live = fill * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU) + 0.06 * Math.sin(time * 23.7));
+    neonRing(ctx, x, y, r, col, w, 1 + live * T.litNeon);
   }
   ctx.lineWidth = CONFIG.piece.stroke;
 }

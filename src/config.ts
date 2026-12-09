@@ -183,17 +183,19 @@ export const CONFIG = {
   filterSwapMs: 160,
   pulse: { ms: 450, radius: 0.9 },
   targetFillMs: 110,
-  // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio) e pizza de cores
-  // dentro (raio em fração do anel, vão entre fatias, opacidade da fatia que chega / que falta).
+  // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com
+  // pizza de cores (opacidade da fatia que chega / que falta) e o pulso quando aceso.
   target: {
-    ringWidth: 1.7,
-    neonHalo: [[5, 0.07], [2.6, 0.16]] as [number, number][],
+    ringWidth: 1.6,
+    neonHalo: [[3.2, 0.06], [1.9, 0.14]] as [number, number][],
     neonCore: 0.6,
-    pizza: 0.74,
-    sliceGap: 0.1,
+    core: '#0c0f17', // miolo opaco
     sliceOn: 0.95,
-    sliceOff: 0.32,
-    litGlow: 0.4,
+    sliceOff: 0.3,
+    litGlow: 0.22, // brilho em volta quando aceso
+    litRadius: 1.45, // raio desse brilho, em raios do anel
+    litNeon: 0.6, // quanto o neon cresce aceso
+    pulseHz: 0.8,
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
