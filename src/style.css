@@ -411,20 +411,15 @@ button {
 .lvl:active {
   transform: scale(0.92);
 }
-/* Concluída: vidro tingido e borda neon na cor da dificuldade, com um check no canto. Sem concluir, a
-   cor não aparece. */
+/* Concluída: vidro mais claro, borda branca acesa e um check no canto (sem cor de dificuldade). */
 .lvl.done {
   color: #fff;
   font-weight: 400;
-  border-color: var(--c);
+  border-color: rgba(255, 255, 255, 0.8);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat top 5px right 5px / 11px,
-    radial-gradient(circle at 50% 110%, color-mix(in srgb, var(--c) 45%, transparent), transparent 75%),
-    linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255, 255, 255, 0.03));
-  box-shadow:
-    0 0 10px color-mix(in srgb, var(--c) 45%, transparent),
-    inset 0 0 10px color-mix(in srgb, var(--c) 30%, transparent);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent);
+    linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .lvl.current {
   outline: 2px solid #fff;
