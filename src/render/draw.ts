@@ -893,6 +893,12 @@ function pizza(ctx: Ctx, x: number, y: number, rad: number, slices: readonly Col
       ctx.closePath();
     }
     ctx.fill();
+    // Contorno fino na mesma cor: fecha a fresta do antialias entre fatias vizinhas (aparecia um X escuro).
+    if (n > 1) {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -945,6 +951,15 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.globalAlpha = T.sliceOff + (T.sliceOn - T.sliceOff) * Math.max(easeOut(k), m);
     ctx.fillStyle = mix(mix(lightColor(c), '#ffffff', T.flash * flash), col, m);
   });
+  if (m > 0) {
+    // Fusão: um disco inteiro na cor do alvo cobre as fatias, sem emendas no fim.
+    ctx.globalAlpha = m;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(cxp, y, inner, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   if (fill > 0) {
     // Clarão do centro para fora no fim da fusão.
     const q = clamp01((mt - 0.55) / 0.45);
