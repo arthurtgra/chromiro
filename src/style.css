@@ -123,7 +123,7 @@ body:not([data-screen='game']) #actions {
   --ink: #f2f2f5;
   --dim: rgba(255, 255, 255, 0.45);
   --line: rgba(255, 255, 255, 0.14);
-  --glass: rgba(18, 18, 24, 0.62);
+  --glass: rgba(18, 18, 24, 0.95); /* quase opaco: não depende do desfoque (backdrop-filter falha em alguns navegadores) */
   --r: #ff3358;
   --g: #29f58a;
   --b: #4c7dff;
@@ -169,7 +169,7 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(8, 8, 11, 0.5);
+  background: rgba(8, 8, 11, 0.84);
   backdrop-filter: blur(12px) saturate(0.8);
   -webkit-backdrop-filter: blur(12px) saturate(0.8);
   font-family: var(--font);
@@ -238,7 +238,7 @@ button {
   flex-direction: column;
   padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
   box-sizing: border-box;
-  background: rgba(8, 8, 11, 0.72);
+  background: rgba(8, 8, 11, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--ink);
@@ -803,7 +803,7 @@ body:not([data-screen='game']) #editor {
   width: min(340px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 14px 18px 14px 14px;
-  background: rgba(16, 17, 24, 0.82);
+  background: rgba(16, 17, 24, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 20px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
