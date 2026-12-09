@@ -182,7 +182,7 @@ export const CONFIG = {
   mirrorSpinMs: 80,
   filterSwapMs: 160,
   pulse: { ms: 450, radius: 0.9 },
-  targetFillMs: 430, // destaque da última cor + fusão das fatias na cor do alvo
+  targetFillMs: 320, // fusão das fatias na cor do alvo
   // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com
   // pizza de cores (opacidade da fatia que chega / que falta) e o pulso quando aceso.
   target: {
@@ -196,9 +196,6 @@ export const CONFIG = {
     litRadius: 1.45, // raio desse brilho, em raios do anel
     litNeon: 0.6, // quanto o neon cresce aceso
     pulseHz: 0.8,
-    sliceInS: 0.16, // clarão da fatia quando a cor dela chega
-    flash: 0.6, // quanto esse clarão puxa para o branco
-    hold: 0.3, // fração de targetFillMs com a última cor em destaque antes da fusão
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos

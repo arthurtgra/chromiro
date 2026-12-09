@@ -863,21 +863,6 @@ function neonRing(ctx: Ctx, x: number, y: number, r: number, col: string, w: num
   ctx.stroke();
 }
 
-const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
-const easeOut = (t: number): number => 1 - (1 - t) ** 3;
-
-// Quando cada cor começou a chegar em cada alvo (segundos do jogo): a fatia acende com um clarão rápido.
-const sliceSince = new Map<string, number>();
-function sliceIn(key: string, on: boolean, time: number): number {
-  if (!on) {
-    sliceSince.delete(key);
-    return 0;
-  }
-  let t = sliceSince.get(key);
-  if (t === undefined || t > time) sliceSince.set(key, (t = time));
-  return clamp01((time - t) / CONFIG.target.sliceInS);
-}
-
 // Fatias da pizza: uma por cor (duas cores: em X, fatias opostas iguais; cor pura: disco inteiro).
 function pizza(ctx: Ctx, x: number, y: number, rad: number, slices: readonly Color[], spin: number, paint: (c: Color) => void): void {
   const n = slices.length;
@@ -904,8 +889,8 @@ function pizza(ctx: Ctx, x: number, y: number, rad: number, slices: readonly Col
 }
 
 // Alvo: anel neon na cor exigida e, dentro, uma pizza opaca com as cores que a formam. Cada cor que chega
-// acende a sua fatia com um clarão rápido; quando a última chega, as fatias giram e se fundem na cor do
-// alvo e o neon pulsa. Cor errada: anel tracejado tremendo, a cor que chega no meio e um X.
+// acende a sua fatia na hora; quando a última chega, as fatias giram e se fundem na cor do alvo e o neon
+// pulsa. Cor errada: anel tracejado tremendo, a cor que chega no meio e um X.
 function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got: number, fill: number, time: number): void {
   const T = CONFIG.target;
   const col = lightColor(need);
@@ -917,11 +902,8 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   const inner = r - w / 2;
   const comps = COMPONENTS.filter((c) => (need & c) !== 0);
   const slices: Color[] = comps.length === 2 ? [comps[0]!, comps[1]!, comps[0]!, comps[1]!] : [...comps];
-  const id = `${Math.round(x)},${Math.round(y)}`;
-  // Fusão: a última cor que chegou fica em destaque um instante; depois as fatias giram um passo e cada
-  // uma vai para a cor do alvo.
-  const mt = clamp01((fill - T.hold) / (1 - T.hold));
-  const m = mt * mt * (3 - 2 * mt);
+  // Fusão: as fatias giram um passo e cada uma vai para a cor do alvo.
+  const m = fill * fill * (3 - 2 * fill);
 
   if (fill > 0) {
     const R = r * T.litRadius;
@@ -946,10 +928,9 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
 
   const spin = slices.length > 1 ? m * (TAU / slices.length) : 0;
   pizza(ctx, cxp, y, inner, slices, spin, (c) => {
-    const k = sliceIn(`${id},${c}`, (got & c) !== 0, time);
-    const flash = k > 0 ? 1 - k : 0;
-    ctx.globalAlpha = T.sliceOff + (T.sliceOn - T.sliceOff) * Math.max(easeOut(k), m);
-    ctx.fillStyle = mix(mix(lightColor(c), '#ffffff', T.flash * flash), col, m);
+    const on = (got & c) !== 0 || fill > 0;
+    ctx.globalAlpha = on ? T.sliceOn : T.sliceOff;
+    ctx.fillStyle = mix(lightColor(c), col, m);
   });
   if (m > 0) {
     // Fusão: um disco inteiro na cor do alvo cobre as fatias, sem emendas no fim.
@@ -960,17 +941,6 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  if (fill > 0) {
-    // Clarão do centro para fora no fim da fusão.
-    const q = clamp01((mt - 0.55) / 0.45);
-    ctx.globalAlpha = q * (1 - q) * 1.6;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cxp, y, inner * (0.3 + 0.7 * q), 0, TAU);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
   if (wrong) {
     // Cor errada: anel tracejado girando e tremendo, a cor que chega no meio e um X.
     ctx.save();
@@ -1014,7 +984,7 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.stroke();
   } else {
     // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
-    const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU) + 0.06 * Math.sin(time * 23.7));
+    const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU));
     neonRing(ctx, x, y, r, col, w, 1 + live * T.litNeon);
   }
   ctx.lineWidth = CONFIG.piece.stroke;
