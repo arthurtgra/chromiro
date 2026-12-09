@@ -182,7 +182,7 @@ export const CONFIG = {
   mirrorSpinMs: 80,
   filterSwapMs: 160,
   pulse: { ms: 450, radius: 0.9 },
-  targetFillMs: 320, // fusão das fatias na cor do alvo
+  targetFillMs: 450, // fusão das fatias na cor do alvo
   // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio), miolo opaco com
   // pizza de cores (opacidade da fatia que chega / que falta) e o pulso quando aceso.
   target: {
