@@ -970,41 +970,24 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.arc(cxp, y, r, 0, TAU);
     ctx.stroke();
     ctx.restore();
-    // Miolo e disco com um X vazado: pelo X se vê o fundo.
+    // Miolo e disco da cor que chega, com brilho próprio.
     const gc = lightColor(got as Color);
     const dr = r * 0.6;
-    const len = r * 0.34 * Math.SQRT2; // do centro à ponta de cada braço
-    const a = w * 0.75; // meia largura do braço
-    const cross: [number, number][] = [];
-    for (let k = 0; k < 4; k++) {
-      const t = Math.PI / 4 + (k * Math.PI) / 2; // braço na diagonal
-      const [ux, uy, vx, vy] = [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)];
-      cross.push([cxp + ux * len - vx * a, y + uy * len - vy * a], [cxp + ux * len + vx * a, y + uy * len + vy * a]);
-      const t2 = t + Math.PI / 4; // canto entre este braço e o próximo
-      cross.push([cxp + Math.cos(t2) * a * Math.SQRT2, y + Math.sin(t2) * a * Math.SQRT2]);
-    }
-    const area = cross.reduce((acc, [px, py], k) => {
-      const [qx, qy] = cross[(k + 1) % cross.length]!;
-      return acc + px * qy - qx * py;
-    }, 0);
-    if (area > 0) cross.reverse(); // sentido contrário ao do círculo: vira furo com a regra nonzero
-    const holed = new Path2D();
-    holed.arc(cxp, y, inner, 0, TAU);
-    holed.closePath();
-    cross.forEach(([px, py], k) => (k === 0 ? holed.moveTo(px, py) : holed.lineTo(px, py)));
-    holed.closePath();
-    ctx.save();
-    ctx.clip(holed);
     ctx.fillStyle = T.core;
-    ctx.fillRect(cxp - inner, y - inner, inner * 2, inner * 2);
+    ctx.beginPath();
+    ctx.arc(cxp, y, inner, 0, TAU);
+    ctx.fill();
+    ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const halo = ctx.createRadialGradient(cxp, y, dr * 0.5, cxp, y, inner);
     halo.addColorStop(0, gc);
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = halo;
-    ctx.fillRect(cxp - inner, y - inner, inner * 2, inner * 2);
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.beginPath();
+    ctx.arc(cxp, y, inner, 0, TAU);
+    ctx.fill();
+    ctx.restore();
     const body = ctx.createRadialGradient(cxp, y - dr * 0.3, 0, cxp, y, dr);
     body.addColorStop(0, mix(gc, '#ffffff', 0.35));
     body.addColorStop(1, gc);
@@ -1013,7 +996,27 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.beginPath();
     ctx.arc(cxp, y, dr, 0, TAU);
     ctx.fill();
-    ctx.restore();
+    ctx.globalAlpha = 1;
+    // X de pontas arredondadas pintado com o fundo da fase: parece um furo, mas a luz não aparece nele.
+    const d = r * 0.3;
+    const xPath = new Path2D();
+    xPath.moveTo(cxp - d, y - d);
+    xPath.lineTo(cxp + d, y + d);
+    xPath.moveTo(cxp + d, y - d);
+    xPath.lineTo(cxp - d, y + d);
+    let paint: string | CanvasPattern = T.core;
+    if (bgCache) {
+      const pat = ctx.createPattern(bgCache.img, 'no-repeat');
+      if (pat) {
+        const k = 1 / (ctx.getTransform().a || 1);
+        pat.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+        paint = pat;
+      }
+    }
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = paint;
+    ctx.lineWidth = w * 1.5;
+    ctx.stroke(xPath);
   } else {
     // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
     const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU));
