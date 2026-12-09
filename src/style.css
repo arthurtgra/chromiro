@@ -568,7 +568,7 @@ body:not([data-screen='game']) #fb {
   z-index: 20;
 }
 #name-input {
-  margin: 0 6px 10px;
+  margin: 14px 6px 10px;
   padding: 12px 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -868,19 +868,6 @@ body.intro-on .step {
   font-size: 15px;
   font-weight: 300;
   line-height: 1.38;
-}
-.intro-tap {
-  margin-top: 8px;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dim);
-  animation: intro-tap 2.4s ease-in-out 2s infinite;
-}
-@keyframes intro-tap {
-  50% {
-    opacity: 0.45;
-  }
 }
 @keyframes intro-in {
   from {
