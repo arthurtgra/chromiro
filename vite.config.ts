@@ -54,8 +54,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icon-192.png', 'icon-512.png', 'logo.webp', 'favicon.png'],
       manifest: {
-        name: 'Chromira',
-        short_name: 'Chromira',
+        name: 'Chromiro',
+        short_name: 'Chromiro',
         description: 'Light puzzle: turn mirrors and light every target with the right color.',
         lang: 'en',
         start_url: './',

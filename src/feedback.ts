@@ -115,7 +115,7 @@ export class Feedback {
         .map(([k]) => Number(k))
         .sort((a, b) => a - b)
         .join(', ') || '-';
-    return `Chromira feedback\nliked: ${by('up')}\ndisliked: ${by('down')}\ncut: ${by('cut')}`;
+    return `Chromiro feedback\nliked: ${by('up')}\ndisliked: ${by('down')}\ncut: ${by('cut')}`;
   }
 }
 

@@ -293,7 +293,7 @@ button {
 .title {
   margin: 0;
   font-size: clamp(30px, 10.5vw, 48px);
-  font-weight: 200;
+  font-weight: 300;
   letter-spacing: 0.24em;
   padding-left: 0.24em;
   background: linear-gradient(90deg, #ffb0c0, #fff 40%, #b8ffd8 65%, #b8c8ff);
@@ -411,27 +411,20 @@ button {
 .lvl:active {
   transform: scale(0.92);
 }
-/* Concluída: vidro mais claro, borda cheia, brilho fraco na cor da dificuldade e um check no canto. */
+/* Concluída: vidro tingido e borda neon na cor da dificuldade, com um check no canto. Sem concluir, a
+   cor não aparece. */
 .lvl.done {
   color: #fff;
   font-weight: 400;
-  border-color: rgba(255, 255, 255, 0.75);
+  border-color: var(--c);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat top 5px right 5px / 11px,
-    radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-/* Dificuldade: bolinha colorida embaixo do número. */
-.lvl::after {
-  content: '';
-  position: absolute;
-  bottom: 13%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: 0 0 6px var(--c);
+    radial-gradient(circle at 50% 110%, color-mix(in srgb, var(--c) 45%, transparent), transparent 75%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255, 255, 255, 0.03));
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--c) 45%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--c) 30%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent);
 }
 .lvl.current {
   outline: 2px solid #fff;
@@ -442,9 +435,6 @@ button {
   border-style: dashed;
   border-color: rgba(255, 255, 255, 0.08);
   pointer-events: none;
-}
-.lvl.locked::after {
-  opacity: 0.3;
 }
 .grid {
   scrollbar-width: none;
