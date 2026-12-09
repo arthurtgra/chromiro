@@ -19,6 +19,7 @@ import {
   mix,
   type BeamStyle,
   type WaveOrigin,
+  lightColor,
 } from './render/draw.ts';
 import { Fx } from './render/fx.ts';
 import { drawHud } from './render/hud.ts';
@@ -663,7 +664,7 @@ export class Game {
       const lit = got[k] === t.color;
       if (lit && !this.litAt.has(k)) {
         this.litAt.set(k, this.now);
-        this.fx.pulse(cx(this.layout, t.x), cy(this.layout, t.y), CONFIG.colors[t.color], this.layout.cell);
+        this.fx.pulse(cx(this.layout, t.x), cy(this.layout, t.y), lightColor(t.color), this.layout.cell);
         if (!this.quiet) this.synth.note(this.litAt.size - 1);
       } else if (!lit && this.litAt.has(k)) {
         this.litAt.delete(k);

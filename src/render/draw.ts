@@ -97,7 +97,23 @@ interface Run {
   color: Color;
   d0: number;
   alpha: number;
+  // Mesma luz que continua em outra cor (filtro, mistura que começa ou termina): as ondas das cores que
+  // seguem não afinam na emenda.
+  prev?: Color;
+  next?: Color;
 }
+
+// Ondas de cada cor de feixe: componente e fase. Uma cor: duas ondas opostas; duas cores: 0° e 180°;
+// branco: três defasadas 120°.
+function wavesOf(color: Color): { c: 1 | 2 | 4; ph: number }[] {
+  const comps = COMPONENTS.filter((c) => (color & c) !== 0);
+  if (comps.length === 1) return [0, Math.PI].map((ph) => ({ c: comps[0]!, ph }));
+  return comps.map((c, k) => ({ c, ph: comps.length === 2 ? k * Math.PI : (COMPONENTS.indexOf(c) * TAU) / 3 }));
+}
+
+const angDiff = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // de a até b
+const nearest = (ws: { ph: number }[], ph: number): number =>
+  ws.reduce((best, w) => (Math.abs(angDiff(ph, w.ph)) < Math.abs(angDiff(ph, best)) ? w.ph : best), ws[0]!.ph);
 
 interface Part {
   x1: number;
@@ -187,9 +203,12 @@ function buildRuns(plan: BeamPlan, front: Front, fading: FadingBeam[]): Run[] {
   for (const s of mixParts(vis)) {
     const last = runs.at(-1);
     const tail = last?.pts.at(-1);
-    if (s.join && last && tail && last.color === s.color && last.alpha === s.alpha && tail[0] === s.x1 && tail[1] === s.y1)
-      last.pts.push([s.x2, s.y2]);
-    else runs.push({ pts: [[s.x1, s.y1], [s.x2, s.y2]], color: s.color, d0: s.d0, alpha: s.alpha });
+    const joined = s.join && last && tail && last.alpha === s.alpha && tail[0] === s.x1 && tail[1] === s.y1;
+    if (joined && last.color === s.color) last.pts.push([s.x2, s.y2]);
+    else {
+      runs.push({ pts: [[s.x1, s.y1], [s.x2, s.y2]], color: s.color, d0: s.d0, alpha: s.alpha, prev: joined ? last.color : undefined });
+      if (joined) last.next = s.color;
+    }
   }
   return runs;
 }
@@ -240,18 +259,18 @@ function drawPulseHeads(ctx: Ctx, l: Layout, runs: Run[], st: BeamStyle): void {
 // Curvas das ondas do quadro atual: a aura (camada de brilho) e a linha usam a mesma curva.
 const waveMemo = new Map<Run, Map<string, Path2D>>();
 
-function wavePath(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul = 1, lenMul = 1, speedMul = 1): Path2D {
-  const k = `${phase},${ampMul},${lenMul},${speedMul}`;
+function wavePath(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul = 1, lenMul = 1, speedMul = 1, comp = 0): Path2D {
+  const k = `${phase},${ampMul},${lenMul},${speedMul},${comp}`;
   let m = waveMemo.get(r);
   if (!m) waveMemo.set(r, (m = new Map()));
   const hit = m.get(k);
   if (hit) return hit;
-  const made = buildWave(l, r, phase, st, ampMul, lenMul, speedMul);
+  const made = buildWave(l, r, phase, st, ampMul, lenMul, speedMul, comp);
   m.set(k, made);
   return made;
 }
 
-function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: number, lenMul: number, speedMul: number): Path2D {
+function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: number, lenMul: number, speedMul: number, comp: number): Path2D {
   const W = CONFIG.beam.waves;
   const amp = W.amp * ampMul * l.cell * st.widthMul;
   const k = TAU / (W.length * lenMul);
@@ -277,10 +296,20 @@ function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: numb
   const path = new Path2D();
   if (segs.length === 0) return path;
   const total = s - r.d0;
+  // Emenda com a mesma luz em outra cor (filtro): a onda de uma cor que segue não afina; ela vem da fase
+  // que tinha antes e chega à sua aos poucos. As cores que param (barradas no filtro) afinam até a emenda.
+  const from = comp && r.prev ? wavesOf(r.prev).filter((w) => w.c === comp) : [];
+  const startOpen = from.length > 0;
+  const shift = startOpen ? angDiff(phase, nearest(from, phase)) : 0;
+  const to = comp && r.next ? wavesOf(r.next).filter((w) => w.c === comp) : [];
+  const mine = wavesOf(r.color).filter((w) => w.c === comp);
+  const endOpen = to.some((t) => nearest(mine, t.ph) === phase);
   const offAt = (d: number): number => {
     const a = d - r.d0;
-    const env = Math.max(0, Math.min(1, a / W.taper, (total - a) / W.taper));
-    return amp * env * swell(st, d) * Math.sin(k * d - wt + phase);
+    const env = Math.max(0, Math.min(1, startOpen ? 1 : a / W.taper, endOpen ? 1 : (total - a) / W.taper));
+    const b = startOpen ? Math.min(1, a / W.junctionBlend) : 1;
+    const ph = phase + shift * (1 - b * b * (3 - 2 * b));
+    return amp * env * swell(st, d) * Math.sin(k * d - wt + ph);
   };
   // Ponto da onda no trecho g, a u células do início dele (u pode sair do trecho perto dos cantos).
   const at = (g: (typeof segs)[number], u: number): [number, number] => {
@@ -473,14 +502,14 @@ function drawRuns(ctx: Ctx, l: Layout, runs: Run[], st: BeamStyle, alphaMul: num
     const ta = spread(r);
     const waves =
       comps.length === 1
-        ? [0, Math.PI].map((ph) => ({ color: W.pure[comps[0] as 1 | 2 | 4], ph, width: 1, alpha: W.alpha as number, blue: comps[0] === 4 }))
-        : comps.map((c, k) => {
+        ? wavesOf(r.color).map(({ c, ph }) => ({ c, color: W.pure[c], ph, width: 1, alpha: W.alpha as number, blue: c === 4 }))
+        : wavesOf(r.color).map(({ c, ph }) => {
             const o = W.comp[r.color]?.[c];
             const pair = comps.length === 2; // amarelo, rosa, ciano: mesmo desenho para os três
             return {
-              color: o?.color ?? mix(W.pure[c as 1 | 2 | 4], CONFIG.colors[r.color], W.tint[r.color] ?? 0),
-              // Duas cores: ondas opostas (0° e 180°), trança simétrica igual nas três misturas.
-              ph: pair ? k * Math.PI : (COMPONENTS.indexOf(c) * TAU) / 3,
+              c,
+              color: o?.color ?? mix(W.pure[c], CONFIG.colors[r.color], W.tint[r.color] ?? 0),
+              ph, // duas cores: ondas opostas (0° e 180°), trança simétrica igual nas três misturas
               width: o?.width ?? (pair ? W.pairWidth : 1),
               alpha: o?.alpha ?? (pair ? W.pairAlpha : W.alpha),
               blue: c === 4,
@@ -496,7 +525,7 @@ function drawRuns(ctx: Ctx, l: Layout, runs: Run[], st: BeamStyle, alphaMul: num
     for (const w of waves) {
       const bw = w.blue ? W.blueBoost : 1;
       ctx.strokeStyle = w.color;
-      const path = wavePath(l, r, w.ph, st, ta);
+      const path = wavePath(l, r, w.ph, st, ta, 1, 1, w.c);
       if (part !== 'lines') soft(ctx, W.glowWidth * tw * bw * cell, W.glowAlpha * (w.blue ? W.blueGlow : 1) * alphaMul, () => ctx.stroke(path));
       // A própria onda também em degradê (mais larga, centro forte, borda sumindo): brilho, não tubo contornado.
       if (part !== 'glow') soft(ctx, W.width * w.width * tw * bw * cell * W.lineSoft, w.alpha * (w.blue ? W.blueLine : 1) * alphaMul, () => ctx.stroke(path));
@@ -791,30 +820,75 @@ function drawHintRing(ctx: Ctx, x: number, y: number, c: number, time: number): 
   ctx.restore();
 }
 
-// Alvo: anel na cor exigida. Mistura que chega aparece como disco no meio.
-// Faltando cor: disco pequeno e calmo. Cor errada (sobra componente): disco + X e anel tracejado tremendo.
+// Cor que a luz tem de fato na tela: soma das ondas puras (R, G, B) que formam o feixe. O alvo usa esta
+// cor para combinar com a luz que chega (o vermelho do jogo puxava para o rosa, o feixe é vermelho puro).
+const lightCache = new Map<Color, string>();
+export function lightColor(c: Color): string {
+  let v = lightCache.get(c);
+  if (v) return v;
+  const P = CONFIG.beam.waves.pure;
+  const sum = [0, 0, 0];
+  for (const k of COMPONENTS) {
+    if ((c & k) === 0) continue;
+    for (let i = 0; i < 3; i++) sum[i]! += parseInt(P[k].slice(1 + i * 2, 3 + i * 2), 16);
+  }
+  v = `#${sum.map((n) => Math.min(255, n).toString(16).padStart(2, '0')).join('')}`;
+  lightCache.set(c, v);
+  return v;
+}
+
+// Tubo neon: halo largo e fraco somado, traço na cor e um fio claro no meio.
+function neonRing(ctx: Ctx, x: number, y: number, r: number, col: string, w: number, glow: number): void {
+  const T = CONFIG.target;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [mul, a] of T.neonHalo) {
+    ctx.globalAlpha = a * glow;
+    ctx.lineWidth = w * mul;
+    ctx.strokeStyle = col;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = mix(col, '#ffffff', T.neonCore);
+  ctx.lineWidth = w * 0.38;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.stroke();
+}
+
+// Alvo: anel neon na cor exigida e, dentro, uma pizza com as cores que a formam (uma fatia por cor;
+// cor pura = disco inteiro). Fatia cuja cor já chega acende; as que faltam ficam apagadas. Aceso, o disco
+// enche na cor da luz. Cor errada (sobra componente): disco + X e anel tracejado tremendo.
 function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got: number, fill: number, time: number): void {
-  const col = CONFIG.colors[need];
+  const T = CONFIG.target;
+  const col = lightColor(need);
   const wrong = (got & ~need) !== 0;
   const jx = wrong ? Math.sin(time * 38) * r * 0.05 : 0;
-  ctx.lineWidth = CONFIG.piece.stroke * 1.5;
+  const w = CONFIG.piece.stroke * T.ringWidth;
 
-  // Aceso: brilho macio na cor do alvo, para ele ler "amarelo" (ou rosa, ciano...) de longe.
   if (fill > 0) {
-    const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 1.9);
+    const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2);
     g.addColorStop(0, col);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.35 * fill;
+    ctx.globalAlpha = T.litGlow * fill;
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, r * 1.9, 0, TAU);
+    ctx.arc(x, y, r * 2, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
 
   if (wrong) {
+    ctx.lineWidth = w;
     ctx.strokeStyle = col;
     ctx.setLineDash([r * 0.42, r * 0.28]);
     ctx.lineDashOffset = time * r * 2;
@@ -822,44 +896,12 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.arc(x + jx, y, r, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
-  } else {
-    ctx.strokeStyle = col;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.stroke();
-    // Cor misturada: anel interno em arcos das cores que a formam (vermelho + verde dentro do amarelo).
-    // Some conforme o alvo enche.
-    const comps = COMPONENTS.filter((c) => (need & c) !== 0);
-    if (comps.length > 1 && fill < 1) {
-      const n = comps.length * 2;
-      const gap = 0.35;
-      ctx.lineWidth = CONFIG.piece.stroke * 1.2;
-      ctx.globalAlpha = 1 - fill;
-      // Cores que já estão chegando ficam em destaque (mais fortes e grossas); as que faltam, apagadas.
-      for (let i = 0; i < n; i++) {
-        const c = comps[i % comps.length]!;
-        const on = (got & c) !== 0;
-        const a0 = -Math.PI / 2 + (i * TAU) / n + gap / 2;
-        ctx.globalAlpha = (1 - fill) * (on ? 1 : 0.4);
-        ctx.lineWidth = CONFIG.piece.stroke * (on ? 1.8 : 1.1);
-        ctx.strokeStyle = CONFIG.colors[c];
-        ctx.beginPath();
-        ctx.arc(x, y, r * 0.58, a0, a0 + TAU / n - gap);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = CONFIG.piece.stroke * 1.5;
-    }
-  }
-  if (wrong) {
     ctx.globalAlpha = 0.7;
-    ctx.fillStyle = CONFIG.colors[got as Color];
+    ctx.fillStyle = lightColor(got as Color);
     ctx.beginPath();
     ctx.arc(x + jx, y, r * 0.55, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-  }
-  if (wrong) {
     const d = r * 0.32;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = CONFIG.piece.stroke * 1.6;
@@ -869,11 +911,40 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.moveTo(x + jx + d, y - d);
     ctx.lineTo(x + jx - d, y + d);
     ctx.stroke();
+  } else {
+    neonRing(ctx, x, y, r, col, w, 1 + fill);
+    if (fill < 1) {
+      const comps = COMPONENTS.filter((c) => (need & c) !== 0);
+      const pr = r * T.pizza;
+      const gap = comps.length > 1 ? T.sliceGap : 0;
+      for (let i = 0; i < comps.length; i++) {
+        const c = comps[i]!;
+        const on = (got & c) !== 0;
+        const a0 = -Math.PI / 2 + (i * TAU) / comps.length;
+        const a1 = a0 + TAU / comps.length;
+        ctx.globalAlpha = (1 - fill) * (on ? T.sliceOn : T.sliceOff);
+        ctx.fillStyle = lightColor(c);
+        ctx.beginPath();
+        if (comps.length === 1) ctx.arc(x, y, pr, 0, TAU);
+        else {
+          // Afastar a fatia do centro abre um vão de largura constante entre as fatias.
+          const mid = (a0 + a1) / 2;
+          const off = (gap * pr) / 2 / Math.sin(Math.PI / comps.length);
+          const ox = x + Math.cos(mid) * off;
+          const oy = y + Math.sin(mid) * off;
+          ctx.moveTo(ox, oy);
+          ctx.arc(ox, oy, pr - off, a0, a1);
+          ctx.closePath();
+        }
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
   if (fill > 0) {
-    ctx.fillStyle = col;
+    ctx.fillStyle = mix(col, '#ffffff', 0.25);
     ctx.beginPath();
-    ctx.arc(x, y, r * fill * 0.8, 0, TAU);
+    ctx.arc(x, y, r * T.pizza * fill, 0, TAU);
     ctx.fill();
   }
   ctx.lineWidth = CONFIG.piece.stroke;
@@ -1447,7 +1518,7 @@ export function drawPieces(ctx: Ctx, l: Layout, cells: Cell[], view: PieceView):
         if (cell.charge) {
           // Carga: quatro tracinhos em volta (marca de alvo que precisa de tempo) e um arco que enche.
           const R = p.ringRadius * c * 1.35;
-          const col = CONFIG.colors[cell.color];
+          const col = lightColor(cell.color);
           ctx.strokeStyle = col;
           ctx.lineWidth = 1.5;
           ctx.globalAlpha = 0.5;

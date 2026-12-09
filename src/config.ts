@@ -112,6 +112,7 @@ export const CONFIG = {
       width: 0.04,
       alpha: 0.95,
       taper: 0.38, // células até a amplitude cheia, a partir do começo e do fim do feixe
+      junctionBlend: 0.7, // células para a onda que atravessa um filtro chegar à fase da nova cor
       step: 0.05, // resolução da curva, em células
       // Aura: cada onda repetida larga e fraca (segue a onda) + uma deriva lenta, mais aberta, que respira.
       // Quanto as ondas de cada mistura puxam para a cor da mistura (0 = cores puras, 1 = tudo da mistura).
@@ -182,6 +183,18 @@ export const CONFIG = {
   filterSwapMs: 160,
   pulse: { ms: 450, radius: 0.9 },
   targetFillMs: 110,
+  // Alvo: anel neon (largura em traços, halo [largura×, opacidade], fio claro no meio) e pizza de cores
+  // dentro (raio em fração do anel, vão entre fatias, opacidade da fatia que chega / que falta).
+  target: {
+    ringWidth: 1.7,
+    neonHalo: [[5, 0.07], [2.6, 0.16]] as [number, number][],
+    neonCore: 0.6,
+    pizza: 0.74,
+    sliceGap: 0.1,
+    sliceOn: 0.95,
+    sliceOff: 0.32,
+    litGlow: 0.4,
+  },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
   maxFps: 60, // telas de 120 Hz desenham a 60: mesma fluidez percebida, metade do trabalho
@@ -351,7 +364,7 @@ export const CONFIG = {
     numberWeight: 200,
     // Brilho do número: desfoque (raio em px), espessura do traço que vira brilho, força da cor da fase e
     // das cópias R/G/B que orbitam o número (orbit px, orbitSpeed rad/s), respiração e reforço na vitória.
-    glow: { radius: 14, body: 7, accent: 0.5, rgb: 0.2, orbit: 3, orbitSpeed: 0.9, breathe: 1.6, win: 0.8 },
+    glow: { radius: 7, body: 3.5, accent: 0.42, rgb: 0.16, orbit: 1.6, orbitSpeed: 0.9, breathe: 1.6, win: 0.7 },
     stepDx: 74, // distância das setas (fase anterior/seguinte) ao centro do número
     y: 50,
     appearMs: 650,
