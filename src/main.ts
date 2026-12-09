@@ -2,6 +2,7 @@ import type { Level } from './core/types.ts';
 import { Game } from './game.ts';
 import { onPointer } from './input.ts';
 import { CONFIG } from './config.ts';
+import { look } from './render/draw.ts';
 import levelsJson from './levels/levels.json';
 import { Feedback, feedbackEnabled, setupDev, setupFeedback } from './feedback.ts';
 import { setupMenu } from './menu.ts';
@@ -20,6 +21,8 @@ const muteBtn = document.querySelector<HTMLButtonElement>('#mute')!;
 const ctx = canvas.getContext('2d')!;
 
 const params = new URLSearchParams(location.search);
+const lookParam = params.get('look'); // prévia dos conjuntos visuais
+if (lookParam) look.set = lookParam as typeof look.set;
 // Restos de versões antigas (?feedback=1) saem da barra de endereço.
 if (params.has('feedback')) {
   params.delete('feedback');
