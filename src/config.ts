@@ -199,7 +199,6 @@ export const CONFIG = {
     sliceInS: 0.16, // clarão da fatia quando a cor dela chega
     flash: 0.6, // quanto esse clarão puxa para o branco
     hold: 0.3, // fração de targetFillMs com a última cor em destaque antes da fusão
-    wrongDisc: 0.42, // disco da cor que sobra, em raios do miolo
   },
   maxDpr: 2, // densidade máxima do canvas
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos

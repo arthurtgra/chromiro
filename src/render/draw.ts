@@ -899,13 +899,13 @@ function pizza(ctx: Ctx, x: number, y: number, rad: number, slices: readonly Col
 
 // Alvo: anel neon na cor exigida e, dentro, uma pizza opaca com as cores que a formam. Cada cor que chega
 // acende a sua fatia com um clarão rápido; quando a última chega, as fatias giram e se fundem na cor do
-// alvo e o neon pulsa. Cor errada: a cor que sobra aparece no centro e o neon falha, piscando.
+// alvo e o neon pulsa. Cor errada: anel tracejado tremendo, a cor que chega no meio e um X.
 function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got: number, fill: number, time: number): void {
   const T = CONFIG.target;
   const col = lightColor(need);
   const extra = got & ~need & 7;
   const wrong = extra !== 0;
-  const jx = wrong ? Math.sin(time * 38) * r * 0.03 : 0;
+  const jx = wrong ? Math.sin(time * 38) * r * 0.05 : 0;
   const cxp = x + jx;
   const w = CONFIG.piece.stroke * T.ringWidth;
   const inner = r - w / 2;
@@ -957,23 +957,46 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
   }
 
   if (wrong) {
-    // Cor que sobra: disco no centro, com borda escura separando da pizza, pulsando.
-    const pulse = 0.5 + 0.5 * Math.sin(time * 9);
+    // Cor errada: anel tracejado girando e tremendo, a cor que chega no meio e um X.
+    ctx.save();
+    ctx.setLineDash([r * 0.42, r * 0.28]);
+    ctx.lineDashOffset = time * r * 2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = col;
+    for (const [mul, a] of T.neonHalo) {
+      ctx.globalAlpha = a;
+      ctx.lineWidth = w * mul;
+      ctx.beginPath();
+      ctx.arc(cxp, y, r, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.arc(cxp, y, r, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = T.core;
     ctx.beginPath();
-    ctx.arc(cxp, y, inner * T.wrongDisc + w * 0.7, 0, TAU);
+    ctx.arc(cxp, y, inner, 0, TAU);
     ctx.fill();
-    ctx.globalAlpha = 0.75 + 0.25 * pulse;
-    ctx.fillStyle = lightColor(extra as Color);
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = lightColor(got as Color);
     ctx.beginPath();
-    ctx.arc(cxp, y, inner * T.wrongDisc, 0, TAU);
+    ctx.arc(cxp, y, r * 0.55, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-    // Neon falhando: apaga em pulsos curtos e irregulares.
-    const drop = Math.sin(time * 13.1) + Math.sin(time * 29.7 + 1.3) > 1.1;
-    ctx.globalAlpha = drop ? 0.35 : 1;
-    neonRing(ctx, cxp, y, r, col, w, drop ? 0.2 : 0.8);
-    ctx.globalAlpha = 1;
+    const d = r * 0.32;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = CONFIG.piece.stroke * 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cxp - d, y - d);
+    ctx.lineTo(cxp + d, y + d);
+    ctx.moveTo(cxp + d, y - d);
+    ctx.lineTo(cxp - d, y + d);
+    ctx.stroke();
   } else {
     // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
     const live = m * (0.75 + 0.25 * Math.sin(time * T.pulseHz * TAU) + 0.06 * Math.sin(time * 23.7));
