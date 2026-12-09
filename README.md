@@ -55,7 +55,7 @@ Com o modo Developer ligado (menu → Developer → senha), o lápis na barra de
   - no `npm run dev` (PC ou celular na rede), direto no arquivo;
   - no site (GitHub Pages), por um commit na `main` pela API do GitHub, que dispara o deploy (~1 min).
     Precisa de um token no painel Developer: GitHub → Settings → Developer settings → Fine-grained tokens,
-    só o repositório `chromira`, permissão **Contents: Read and write**. O token fica só no aparelho.
+    só o repositório `chromiro`, permissão **Contents: Read and write**. O token fica só no aparelho.
   - Fase sem solução (ou que já começa resolvida) fica só no aparelho: o deploy roda `check-levels` e falharia.
 - Ao colar o token, as fases que tinham ficado só no aparelho são publicadas automaticamente.
 - **Revert** volta a fase para a versão gerada (também publica). **Done** sai do editor.

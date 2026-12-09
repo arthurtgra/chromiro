@@ -1,7 +1,7 @@
 // Publicação das fases editadas direto no repositório (site estático, sem servidor):
 // o editor grava src/levels/edits.json pela API do GitHub e o push dispara o deploy do site.
 // O token (fine-grained, só "Contents: write" neste repositório) fica guardado só no aparelho.
-const REPO = 'arthurtgra/chromira';
+const REPO = 'arthurtgra/chromiro';
 const FILE = 'src/levels/edits.json';
 const BRANCH = 'main';
 const TOKEN_KEY = 'chromira.github.token';

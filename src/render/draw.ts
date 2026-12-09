@@ -995,26 +995,27 @@ function drawTarget(ctx: Ctx, x: number, y: number, r: number, need: Color, got:
     ctx.arc(cxp, y, dr, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-    // X em tubo neon: halo na cor do alvo e fio branco no meio.
-    const d = r * 0.27;
+    // X vazado, em tubo neon: só o contorno na cor do alvo (o meio mostra o disco por baixo).
+    const d = r * 0.34;
     const xPath = new Path2D();
     xPath.moveTo(cxp - d, y - d);
     xPath.lineTo(cxp + d, y + d);
     xPath.moveTo(cxp + d, y - d);
     xPath.lineTo(cxp - d, y + d);
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.25;
     ctx.strokeStyle = col;
-    ctx.lineWidth = w * 2.6;
+    ctx.lineWidth = w * 3;
     ctx.stroke(xPath);
     ctx.restore();
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w * 1.1;
+    ctx.strokeStyle = mix(col, '#ffffff', 0.3);
+    ctx.lineWidth = w * 2;
     ctx.stroke(xPath);
-    ctx.strokeStyle = mix(col, '#ffffff', T.neonCore);
-    ctx.lineWidth = w * 0.5;
+    ctx.strokeStyle = gc;
+    ctx.lineWidth = w * 1.05;
     ctx.stroke(xPath);
   } else {
     // Aceso: o neon pulsa devagar e tremula de leve, como um tubo ligado.
