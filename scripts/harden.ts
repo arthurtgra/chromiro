@@ -197,6 +197,29 @@ function mutate(level: Level, sol: Rots, r: Rng, opt: Climb): Level | null {
   return { ...level, cells, start: undefined };
 }
 
+// Fase de partida com mais de uma solução: muta (paredes, peças, alvos) aceitando só o que não aumenta o número
+// de soluções, até sobrar uma.
+function uniquify(start: Level, r: Rng, opt: Climb): Level | null {
+  const solutions = (lv: Level): number => {
+    if (searchSpace(lv) > MAX_SPACE / 2) return Infinity;
+    const { count, sol } = followSolve(lv, 8);
+    return count && sol && trace(lv, sol).solved ? count : Infinity;
+  };
+  let cur = start;
+  let n = solutions(cur);
+  for (let it = 0; it < 4000 && n > 1; it++) {
+    const sol = followSolve(cur, 1).sol;
+    if (!sol) return null;
+    const lv = mutate(cur, sol, r, opt);
+    if (!lv) continue;
+    const m = solutions(lv);
+    if (m > n || m === Infinity) continue;
+    cur = lv;
+    n = m;
+  }
+  return n === 1 ? cur : null;
+}
+
 export function harden(start: Level, seed: number, given: Climb, log?: (s: string) => void): Hard | null {
   const r = rng(seed);
   // Limites nunca abaixo do que a fase de partida já tem.
@@ -211,6 +234,7 @@ export function harden(start: Level, seed: number, given: Climb, log?: (s: strin
     maxWalls: Math.max(given.maxWalls, has('wall')),
     maxPieces: Math.max(given.maxPieces, pieces(start).length),
   };
+  if (!check(start, opt)) start = uniquify(start, r, opt) ?? start;
   const s0 = check(start, opt);
   if (!s0) return null;
   const cap = Math.ceil(2 ** (opt.target + 1.5));
