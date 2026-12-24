@@ -6,10 +6,10 @@ App Android = TWA (Trusted Web Activity): o PWA publicado em GitHub Pages aberto
 
 - [ ] Conta Google Play Console (dono, US$ 25, verificação de identidade).
 - [x] Política de privacidade: https://arthurtgra.github.io/chromiro/privacy.html
-- [ ] Domínio para o Digital Asset Links (ver abaixo).
-- [ ] Projeto Android (Bubblewrap) e chave de upload, **fora do repo**.
-- [ ] `assetlinks.json` com a impressão SHA-256 da chave de assinatura do Play (Play Console → Integridade do app).
-- [ ] Ficha da loja (textos abaixo), ícone 512, imagem de destaque 1024×500, 2–8 prints de celular.
+- [x] Digital Asset Links: repo `arthurtgra.github.io` serve `/.well-known/assetlinks.json` (opção 1 abaixo), verificado pela API do Google.
+- [x] Projeto Android (Bubblewrap) e chave de upload em `L:\chromiro-android` (**fora do repo**; `node build.mjs <versionCode>` gera `out/chromiro-N.aab`). Pacote `io.github.arthurtgra.chromiro`.
+- [ ] Acrescentar em `assetlinks.json` a impressão SHA-256 da chave de assinatura do Play (Play Console → Teste e lançamento → Integridade do app), ao lado da chave de upload.
+- [ ] Ficha da loja (textos abaixo). Imagens prontas em `L:\chromiro-android\store` (ícone 512, destaque 1024×500, 6 prints 1080×1920).
 - [ ] Classificação de conteúdo (questionário IARC), público-alvo, Segurança dos dados (respostas abaixo).
 - [ ] Conta pessoal nova: teste fechado com 12 testadores por 14 dias antes de liberar produção.
 
