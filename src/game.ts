@@ -88,6 +88,11 @@ export class Game {
   readonly done = new Set<number>();
   paused = false; // menu aberto: congela espelhos automáticos
   private hintPrefetchAt = Infinity; // quando pedir ao worker as soluções da dica desta fase
+  // Métricas: tempo jogando de fato (sem menu, apresentação nem página escondida, que param o update).
+  activeMs = 0;
+  firstMoveMs: number | null = null;
+  private startPending = false;
+  onStart: (() => void) | null = null; // fase visível e jogável pela primeira vez desde que abriu
   onWin: (() => void) | null = null;
   onLoad: (() => void) | null = null;
   onLeave: (() => void) | null = null; // antes de trocar de fase (a anterior ainda está carregada)
@@ -129,6 +134,9 @@ export class Game {
     this.fades = [];
     this.loadedAt = this.now;
     this.hintPrefetchAt = this.now + CONFIG.hintPrefetchMs;
+    this.activeMs = 0;
+    this.firstMoveMs = null;
+    this.startPending = true;
     this.wonAt = null;
     this.autoAt = this.now;
     this.replayAt = Infinity;
@@ -335,6 +343,10 @@ export class Game {
     return this.level.id;
   }
 
+  get levelData(): Level {
+    return this.level;
+  }
+
   get won(): boolean {
     return this.wonAt !== null;
   }
@@ -497,6 +509,7 @@ export class Game {
     if (!d.recorded) {
       this.history.push(d.snap);
       this.moves++;
+      this.firstMoveMs ??= this.activeMs;
       d.recorded = true;
     }
     this.hintIdx = null;
@@ -516,6 +529,7 @@ export class Game {
   private rotate(i: number): void {
     this.history.push([...this.rots]);
     this.moves++;
+    this.firstMoveMs ??= this.activeMs;
     this.hintIdx = null;
     const link = linkOf(this.pieceCells[i]!);
     const group = link === undefined ? [i] : this.pieceCells.flatMap((c, j) => (linkOf(c) === link ? [j] : []));
@@ -628,6 +642,13 @@ export class Game {
     this.slide = this.slide.map((v, i) => v + (posOf(this.pieceCells[i]!, this.rots[i]!) - v) * sk);
     this.fades = this.fades.filter((f) => this.retracted(f) < segLen(f.seg));
     this.flipAutos();
+    if (!this.paused) {
+      if (this.startPending) {
+        this.startPending = false;
+        this.onStart?.();
+      }
+      if (!this.intro && this.wonAt === null) this.activeMs += dtMs;
+    }
     if (this.now >= this.hintPrefetchAt && !this.editing) {
       this.hintPrefetchAt = Infinity;
       void loadHints(this.level);

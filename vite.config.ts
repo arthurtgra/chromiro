@@ -44,6 +44,9 @@ function levelEditor(): Plugin {
   };
 }
 
+// Versão do build nas métricas (commit no GitHub Actions; 'dev' local).
+process.env.VITE_BUILD ??= (process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
+
 export default defineConfig({
   base: './',
   server: { host: true },
