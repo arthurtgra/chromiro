@@ -259,7 +259,8 @@ export class Game {
       const next = it.at + I.stepMs * (it.step + 1) - this.now; // até o próximo toque
       const age = it.step > 0 ? this.now - (it.at + I.stepMs * it.step) : Infinity; // desde o último
       if (next < I.pressMs) {
-        const q = 1 - next / I.pressMs;
+        // Limitado: com o relógio adiantado (pausa longa), q passava de 1 e o raio ficava negativo.
+        const q = clamp01(1 - next / I.pressMs);
         touch(I.touch * q, l.cell * (0.42 - 0.12 * q));
       }
       if (age < I.releaseMs) {
@@ -616,6 +617,8 @@ export class Game {
     this.slide = this.slide.map((v, i) => v + (posOf(this.pieceCells[i]!, this.rots[i]!) - v) * sk);
     this.fades = this.fades.filter((f) => this.retracted(f) < segLen(f.seg));
     this.flipAutos();
+    // Menu ou tela inicial por cima: o relógio da apresentação para junto, e ela continua de onde estava.
+    if (this.paused && this.intro) this.intro.at += dtMs;
     this.stepIntro();
 
     // Faíscas: onde a luz já chegou num obstáculo, ricocheteiam de volta (contra a direção do feixe).

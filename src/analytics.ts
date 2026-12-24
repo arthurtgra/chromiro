@@ -8,6 +8,18 @@ const HOST = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) || 'https
 
 let ph: PostHog | null = null;
 const queue: [string, Record<string, unknown> | undefined][] = [];
+const errorsSeen = new Set<string>();
+const pendingErrors: unknown[] = [];
+
+// Erro no quadro: vai para o PostHog ($exception) uma vez por mensagem por sessão.
+export function reportError(err: unknown): void {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  if (errorsSeen.has(msg)) return;
+  errorsSeen.add(msg);
+  console.error(err);
+  if (ph) ph.captureException(err instanceof Error ? err : new Error(msg));
+  else if (KEY) pendingErrors.push(err);
+}
 
 // Modo desenvolvedor não entra nas métricas: são jogadas de teste.
 export function setupAnalytics(game: Game, dev: boolean): void {
@@ -32,6 +44,7 @@ export function setupAnalytics(game: Game, dev: boolean): void {
     const name = playerName();
     if (name) posthog.identify(playerId(), { name });
     for (const [e, p] of queue.splice(0)) posthog.capture(e, p);
+    for (const err of pendingErrors.splice(0)) posthog.captureException(err instanceof Error ? err : new Error(String(err)));
   });
 
   // Um evento por fase jogada, com o número no nome: "Level 12 complete" ou "Level 12 left".
