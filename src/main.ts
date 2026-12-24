@@ -8,7 +8,7 @@ import { setupMenu } from './menu.ts';
 import { applyEdits, EDIT_ICON, setupEditor } from './editor.ts';
 import { pieceIcon } from './render/icon.ts';
 import { loadSave } from './save.ts';
-import { setupAnalytics, trackAction } from './analytics.ts';
+import { reportError, setupAnalytics, trackAction } from './analytics.ts';
 import '@fontsource-variable/outfit';
 import './style.css';
 
@@ -235,14 +235,17 @@ for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) {
 
 let last = performance.now();
 function frame(t: number): void {
-  // No máximo 60 quadros por segundo (a folga de 2 ms absorve a variação do intervalo numa tela de 60 Hz).
-  if (t - last < 1000 / CONFIG.maxFps - 2) {
-    requestAnimationFrame(frame);
-    return;
-  }
-  game.update(Math.min(100, t - last));
-  last = t;
-  game.render(ctx);
+  // Próximo quadro agendado antes de tudo: um erro ao desenhar perde um quadro, não congela o jogo.
   requestAnimationFrame(frame);
+  // No máximo 60 quadros por segundo (a folga de 2 ms absorve a variação do intervalo numa tela de 60 Hz).
+  if (t - last < 1000 / CONFIG.maxFps - 2) return;
+  const dt = Math.min(100, t - last);
+  last = t;
+  try {
+    game.update(dt);
+    game.render(ctx);
+  } catch (err) {
+    reportError(err);
+  }
 }
 requestAnimationFrame(frame);
