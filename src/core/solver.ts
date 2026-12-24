@@ -129,30 +129,53 @@ export function minMoves(level: Level, sol: Rots, from: Rots = startRots(level))
 
 // Dica progressiva: encontra a solução mais próxima do estado atual e devolve o índice de UMA peça
 // essencial que o jogador ainda precisa mover/girar (nunca distratora nem espelho automático).
-export function hintPiece(level: Level, current: Rots): number | null {
+// Soluções usadas pela dica: as primeiras encontradas na busca, com as peças que de fato importam em
+// cada uma ('*' = fora do caminho da luz). Não dependem do estado atual: dá para calcular uma vez por
+// fase, fora da thread principal, e a dica vira só uma comparação.
+export interface HintSolution {
+  rots: Rots;
+  need: string[];
+}
+
+export function hintSolutions(level: Level, max = 16): HintSolution[] | null {
   if (searchSpace(level) > MAX_SPACE) return null;
-  const pcs = pieces(level);
-  let bestSol: Rots | null = null;
-  let bestDist = Infinity;
-  let checked = 0;
+  const out: HintSolution[] = [];
   forEachState(level, (rots) => {
     if (!trace(level, rots).solved) return false;
-    checked++;
-    const dist = pcs.reduce((n, c, i) => (c.t === 'mirror' && c.auto ? n : n + (rots[i] !== current[i] ? 1 : 0)), 0);
+    out.push({ rots: [...rots], need: essentialKey(level, rots).split(',') });
+    return out.length >= max;
+  });
+  return out;
+}
+
+// Peça a mexer: na solução mais perto do estado atual, a primeira peça essencial que está diferente.
+export function hintFrom(level: Level, sols: HintSolution[] | null, current: Rots): number | null {
+  if (!sols || sols.length === 0) return null;
+  const pcs = pieces(level);
+  const free = (i: number): boolean => {
+    const c = pcs[i]!;
+    return c.t === 'mirror' && c.auto === true;
+  };
+  let best: HintSolution | null = null;
+  let bestDist = Infinity;
+  for (const sol of sols) {
+    let dist = 0;
+    for (let i = 0; i < pcs.length; i++) if (!free(i) && sol.rots[i] !== current[i]) dist++;
     if (dist < bestDist) {
       bestDist = dist;
-      bestSol = [...rots];
+      best = sol;
     }
-    return bestDist <= 1 || checked >= 16;
-  });
-  if (!bestSol) return null;
-  const need = essentialKey(level, bestSol).split(',');
+  }
+  if (!best) return null;
   for (let i = 0; i < pcs.length; i++) {
-    const c = pcs[i]!;
-    if (c.t === 'mirror' && c.auto) continue;
-    if (need[i] !== '*' && current[i] !== bestSol[i]) return i;
+    if (free(i)) continue;
+    if (best.need[i] !== '*' && current[i] !== best.rots[i]) return i;
   }
   return null;
+}
+
+export function hintPiece(level: Level, current: Rots): number | null {
+  return hintFrom(level, hintSolutions(level), current);
 }
 
 // Nota de dificuldade: toques necessários, tamanho da busca, alvos e peças especiais.

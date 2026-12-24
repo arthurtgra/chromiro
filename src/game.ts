@@ -1,6 +1,7 @@
 import { Synth } from './audio/synth.ts';
 import { CONFIG } from './config.ts';
-import { hintPiece } from './core/solver.ts';
+import { hintFrom, type HintSolution } from './core/solver.ts';
+import { cachedHints, loadHints } from './hints.ts';
 import { baseStates, isPiece, key, linkOf, pieces, placeCells, posOf, railOf, rotOf, startRots, trace } from './core/trace.ts';
 import type { Cell, Color, Level, Rots, Segment, TraceResult } from './core/types.ts';
 import { cellAt } from './input.ts';
@@ -86,6 +87,7 @@ export class Game {
   private readonly levels: Level[];
   readonly done = new Set<number>();
   paused = false; // menu aberto: congela espelhos automáticos
+  private hintPrefetchAt = Infinity; // quando pedir ao worker as soluções da dica desta fase
   onWin: (() => void) | null = null;
   onLoad: (() => void) | null = null;
   onLeave: (() => void) | null = null; // antes de trocar de fase (a anterior ainda está carregada)
@@ -126,6 +128,7 @@ export class Game {
     this.plan = this.planAll([], this.beamSegments(), CONFIG.beam.speed);
     this.fades = [];
     this.loadedAt = this.now;
+    this.hintPrefetchAt = this.now + CONFIG.hintPrefetchMs;
     this.wonAt = null;
     this.autoAt = this.now;
     this.replayAt = Infinity;
@@ -419,17 +422,25 @@ export class Game {
     return true;
   }
 
-  requestHint(): boolean {
+  // As soluções vêm prontas do worker (pedidas alguns segundos depois de abrir a fase); se ainda não
+  // chegaram, a dica aparece quando chegarem, sem travar a tela.
+  requestHint(): Promise<boolean> {
     this.dismissIntro();
-    if (this.wonAt !== null || this.editing) return false;
-    const idx = hintPiece(this.level, this.rots);
-    this.hintIdx = idx;
-    if (idx !== null) {
-      this.synth.uiTap();
-      navigator.vibrate?.(CONFIG.vibrateMs);
-    }
-    this.onState?.();
-    return idx !== null;
+    if (this.wonAt !== null || this.editing) return Promise.resolve(false);
+    const level = this.level;
+    const show = (sols: HintSolution[] | null): boolean => {
+      if (this.level !== level || this.wonAt !== null) return false;
+      const idx = hintFrom(level, sols, this.rots);
+      this.hintIdx = idx;
+      if (idx !== null) {
+        this.synth.uiTap();
+        navigator.vibrate?.(CONFIG.vibrateMs);
+      }
+      this.onState?.();
+      return idx !== null;
+    };
+    const ready = cachedHints(level);
+    return ready !== undefined ? Promise.resolve(show(ready)) : loadHints(level).then(show);
   }
 
   // Aplica um vetor de estados animando as peças cuja rotação mudou.
@@ -617,6 +628,10 @@ export class Game {
     this.slide = this.slide.map((v, i) => v + (posOf(this.pieceCells[i]!, this.rots[i]!) - v) * sk);
     this.fades = this.fades.filter((f) => this.retracted(f) < segLen(f.seg));
     this.flipAutos();
+    if (this.now >= this.hintPrefetchAt && !this.editing) {
+      this.hintPrefetchAt = Infinity;
+      void loadHints(this.level);
+    }
     // Menu ou tela inicial por cima: o relógio da apresentação para junto, e ela continua de onde estava.
     if (this.paused && this.intro) this.intro.at += dtMs;
     this.stepIntro();

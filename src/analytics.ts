@@ -1,5 +1,6 @@
 import type { PostHog } from 'posthog-js';
 import type { Game } from './game.ts';
+import { perfStats, resetStats } from './perf.ts';
 import { playerId, playerName, whenNamed } from './player.ts';
 
 // Chave pública do projeto PostHog (phc_...), vinda do build. Sem chave (dev local) nada é enviado.
@@ -72,6 +73,7 @@ export function setupAnalytics(game: Game, dev: boolean): void {
         hints,
         undos,
         resets,
+        ...perfStats(),
       },
       beacon,
     );
@@ -84,6 +86,7 @@ export function setupAnalytics(game: Game, dev: boolean): void {
   game.onLoad = () => {
     prevLoad?.();
     startedAt = performance.now();
+    resetStats();
     ended = false;
     hints = undos = resets = 0;
   };

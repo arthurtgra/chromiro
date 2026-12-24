@@ -102,7 +102,9 @@ const RGB = ['#ff3358', '#29f58a', '#4c7dff'] as const;
 
 function drawGlow(ctx: CanvasRenderingContext2D, text: string, s: HudState, k: number): void {
   const G = CONFIG.hud.glow;
-  const scale = Math.hypot(ctx.getTransform().a, ctx.getTransform().b);
+  // Escala arredondada: o número respira (escala muda a cada quadro) e cada valor novo refazia o
+  // desfoque inteiro. O desenho estica o brilho pronto, que é macio de qualquer jeito.
+  const scale = Math.round(Math.hypot(ctx.getTransform().a, ctx.getTransform().b) * 4) / 4;
   const g = glowSprite(ctx, text, scale);
   const t = s.time;
   const boost = 1 + G.win * s.win;
