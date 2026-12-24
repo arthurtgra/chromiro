@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.ts';
+import { CONFIG, runtime } from '../config.ts';
 import { DELTA, FILTER_COLORS, OPP } from '../core/trace.ts';
 import type { Cell, Color, Dir, Segment } from '../core/types.ts';
 import { cut, reachedEnd, visibleLength, type BeamPlan, type Front } from './beams.ts';
@@ -319,7 +319,7 @@ function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: numb
   // A luz reflete na face do espelho (a camada de fora, voltada para a luz), não no meio da placa.
   const face = (CONFIG.mirror.thick * l.cell) / 2; // px do centro da placa até a face
   // Até onde, em volta do vértice, a onda pode cruzar a face (amplitude + recuo da face a 45°).
-  const ext = (amp * CONFIG.winPulse.swell) / l.cell + CONFIG.mirror.thick * Math.SQRT1_2 + W.step;
+  const ext = (amp * CONFIG.winPulse.swell) / l.cell + CONFIG.mirror.thick * Math.SQRT1_2 + runtime.step;
   let started = false;
   const put = ([px, py]: [number, number]): void => {
     if (started) path.lineTo(px, py);
@@ -335,7 +335,7 @@ function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: numb
     const e = Math.min(ext, g.len / 2);
     const u0 = turnIn ? e : 0;
     const u1 = turnOut ? g.len - e : g.len;
-    const n = Math.max(1, Math.ceil((u1 - u0) / W.step));
+    const n = Math.max(1, Math.ceil((u1 - u0) / runtime.step));
     for (let j = i === 0 || turnIn ? 0 : 1; j <= n; j++) put(at(g, u0 + ((u1 - u0) * j) / n));
     if (!turnOut || !next) continue;
     // Canto: para cada ponto perto do vértice, desenha a onda que chega até ela tocar a face do espelho;
@@ -347,7 +347,7 @@ function buildWave(l: Layout, r: Run, phase: number, st: BeamStyle, ampMul: numb
     const my = (next.uy - g.uy) * Math.SQRT1_2;
     const outside = ([px, py]: [number, number]): boolean => (px - vx) * mx + (py - vy) * my >= face;
     const e2 = Math.min(ext, next.len / 2);
-    const m = Math.max(2, Math.ceil((e + e2) / W.step));
+    const m = Math.max(2, Math.ceil((e + e2) / runtime.step));
     let hit = false; // a onda que chega já tocou a face: daqui em diante só a refletida
     for (let j = 1; j < m; j++) {
       const t = -e + ((e + e2) * j) / m; // distância ao vértice ao longo da luz
@@ -452,7 +452,7 @@ function paintStill(ctx: Ctx, l: Layout, runs: Run[], st: BeamStyle): HTMLCanvas
 // Traço com borda em degradê: várias passadas da mais larga para a mais fina, cada uma fraca. Somadas
 // ('lighter'), o centro fica forte e a borda some aos poucos, como brilho, sem contorno marcado.
 function soft(ctx: Ctx, width: number, alpha: number, draw: () => void): void {
-  const n = CONFIG.beam.softSteps;
+  const n = runtime.softSteps;
   const a = (alpha * CONFIG.beam.softCenter) / n;
   for (let k = 0; k < n; k++) {
     ctx.lineWidth = Math.max(1, width * (1 - k / n));

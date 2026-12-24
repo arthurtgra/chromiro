@@ -158,8 +158,6 @@ button {
   background: var(--glass);
   border: 1px solid var(--line);
   border-radius: 16px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 /* Mini menu e modais (conclusão): centralizados com fundo desfocado. */
@@ -533,7 +531,6 @@ body:not([data-screen='game']) #fb {
   border-radius: 12px;
   background: var(--glass);
   border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
   color: var(--ink);
   font-size: 14px;
   white-space: pre-line;
@@ -632,8 +629,6 @@ body:not([data-screen='game']) #editor {
   gap: 6px;
   background: var(--glass);
   border-top: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--ink);
   font-family: var(--font);
 }
@@ -802,8 +797,6 @@ body:not([data-screen='game']) #editor {
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 20px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   color: var(--ink);
   font-family: var(--font);
   pointer-events: none;

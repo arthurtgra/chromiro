@@ -1,7 +1,7 @@
 import type { Level } from './core/types.ts';
 import { Game } from './game.ts';
 import { onPointer } from './input.ts';
-import { CONFIG } from './config.ts';
+import { CONFIG, runtime } from './config.ts';
 import levelsJson from './levels/levels.json';
 import { Feedback, feedbackEnabled, setupDev, setupFeedback } from './feedback.ts';
 import { setupMenu } from './menu.ts';
@@ -9,6 +9,7 @@ import { applyEdits, EDIT_ICON, setupEditor } from './editor.ts';
 import { pieceIcon } from './render/icon.ts';
 import { loadSave } from './save.ts';
 import { reportError, setupAnalytics, trackAction } from './analytics.ts';
+import { Governor, pacer, recordInterval } from './perf.ts';
 import '@fontsource-variable/outfit';
 import './style.css';
 
@@ -84,9 +85,10 @@ safeProbe.style.cssText =
   'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
 document.body.append(safeProbe);
 
+let drewPaused = false; // com o jogo pausado, o último quadro já está na tela
 function resize(): void {
   // Densidade limitada: iPhone tem 3x; 2x é quase igual na tela e desenha ~55% menos pixels.
-  const dpr = Math.min(CONFIG.maxDpr, window.devicePixelRatio || 1);
+  const dpr = Math.min(runtime.dpr, window.devicePixelRatio || 1);
   const w = document.documentElement.clientWidth || window.innerWidth;
   // iPhone com o app na tela inicial: ao abrir, innerHeight vem sem a altura da barra de status e
   // sobrava uma faixa vazia embaixo. Em retrato, a tela inteira é screen.height.
@@ -103,6 +105,7 @@ function resize(): void {
   document.documentElement.style.setProperty('--hud-y', `${CONFIG.hud.y + inset.top}px`);
   game.resize(w, h, inset);
   introEl.classList.toggle('top', game.introLow);
+  drewPaused = false; // canvas redimensionado fica em branco: desenha de novo mesmo pausado
 }
 // O app instalado no Android às vezes informa o tamanho final só depois de abrir: mede de novo.
 window.addEventListener('resize', resize);
@@ -160,7 +163,7 @@ for (const [btn, d] of [
 }
 const undo = (): void => void (game.undo() && trackAction('undo'));
 const reset = (): void => void (game.reset() && trackAction('reset'));
-const hint = (): void => void (game.requestHint() && trackAction('hint'));
+const hint = (): void => void game.requestHint().then((ok) => ok && trackAction('hint'));
 for (const [btn, action] of [
   [undoBtn, undo],
   [resetBtn, reset],
@@ -234,18 +237,33 @@ for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) {
 }
 
 let last = performance.now();
+// Qualidade caiu: canvas na nova densidade (o resto lê `runtime` a cada quadro).
+const governor = new Governor(() => resize());
+governor.grace(performance.now(), 3000);
+document.addEventListener('visibilitychange', () => governor.grace(performance.now()));
+let lastDraw = 0;
 function frame(t: number): void {
   // Próximo quadro agendado antes de tudo: um erro ao desenhar perde um quadro, não congela o jogo.
   requestAnimationFrame(frame);
-  // No máximo 60 quadros por segundo (a folga de 2 ms absorve a variação do intervalo numa tela de 60 Hz).
-  if (t - last < 1000 / CONFIG.maxFps - 2) return;
+  if (!pacer.shouldDraw(t)) return;
   const dt = Math.min(100, t - last);
   last = t;
+  // Menu, tela inicial ou fim de fase por cima: desenha um quadro e para (volta ao mudar o tamanho).
+  if (game.paused && drewPaused) return;
+  drewPaused = game.paused;
   try {
     game.update(dt);
     game.render(ctx);
   } catch (err) {
     reportError(err);
   }
+  if (!game.paused && lastDraw) {
+    const interval = t - lastDraw;
+    recordInterval(interval);
+    governor.sample(t, interval, pacer.expectedMs);
+  }
+  lastDraw = game.paused ? 0 : t;
 }
+// Benchmark local (scripts de medida): só no servidor de desenvolvimento.
+if (import.meta.env.DEV) Object.assign(window, { __game: game, __ctx: ctx, __runtime: runtime, __resize: resize });
 requestAnimationFrame(frame);

@@ -202,6 +202,7 @@ export const CONFIG = {
     seam: 0.55, // divisórias entre as fatias, relativas à espessura do anel
   },
   maxDpr: 2, // densidade máxima do canvas
+  hintPrefetchMs: 6000, // depois de abrir a fase, calcula as soluções da dica em segundo plano
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
   maxFps: 60, // telas de 120 Hz desenham a 60: mesma fluidez percebida, metade do trabalho
 
@@ -382,3 +383,10 @@ export const CONFIG = {
     barGap: 5,
   },
 } as const;
+
+// Ajustes que a qualidade adaptativa troca em tempo de execução (src/perf.ts). Começam nos valores acima.
+export const runtime = {
+  dpr: CONFIG.maxDpr as number, // densidade máxima do canvas
+  step: CONFIG.beam.waves.step as number, // resolução da curva das ondas, em células
+  softSteps: CONFIG.beam.softSteps as number, // passadas dos brilhos em degradê
+};
