@@ -202,7 +202,7 @@ export const CONFIG = {
     seam: 0.55, // divisórias entre as fatias, relativas à espessura do anel
   },
   maxDpr: 2, // densidade máxima do canvas
-  hintPrefetchMs: 6000, // depois de abrir a fase, calcula as soluções da dica em segundo plano
+  hintPrefetchMs: 1500, // depois de abrir a fase, calcula as soluções da dica (e o mínimo de toques) em segundo plano
   editor: { holdMs: 380 }, // segurar o botão do trilho abre os tamanhos
   maxFps: 60, // telas de 120 Hz desenham a 60: mesma fluidez percebida, metade do trabalho
 
