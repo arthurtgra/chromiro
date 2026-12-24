@@ -79,12 +79,19 @@ export function setupAnalytics(game: Game, dev: boolean): void {
       capture_pageview: true,
       capture_pageleave: true,
       persistence: 'localStorage',
-      // O jogo é um canvas: sem isto a gravação mostra só a página vazia. Poucos quadros e
-      // resolução reduzida para não pesar no celular.
-      session_recording: {
-        captureCanvas: { recordCanvas: true, canvasFps: 4, canvasQuality: '0.4' },
-        canvasCapture: { resolutionScale: 0.5 },
-      },
+      // Só os eventos de fase: sem gravação de tela (capturar o canvas pesava no celular), mapa de
+      // cliques, medidas da página, pesquisas ou flags, e sem baixar scripts extras.
+      disable_session_recording: true,
+      capture_heatmaps: false,
+      capture_dead_clicks: false,
+      capture_performance: false,
+      rageclick: false,
+      disable_surveys: true,
+      disable_web_experiments: true,
+      disable_product_tours: true,
+      disable_conversations: true,
+      advanced_disable_flags: true,
+      disable_external_dependency_loading: true,
     });
     ph = posthog;
     if (internal) posthog.register({ is_internal: true });
