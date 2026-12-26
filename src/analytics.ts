@@ -25,6 +25,21 @@ const internal = ((): boolean => {
   }
 })();
 
+// Onde o jogo roda: app Android (TWA abre com ?source=twa e referrer android-app://), app instalado
+// pela tela inicial (PWA) ou navegador. A marca do app fica salva: a navegação interna perde a query.
+const PLATFORM_KEY = 'chromira.platform';
+const platform = ((): 'android_app' | 'pwa' | 'web' => {
+  try {
+    const twa = new URLSearchParams(location.search).get('source') === 'twa' || document.referrer.startsWith('android-app://');
+    if (twa) localStorage.setItem(PLATFORM_KEY, 'android_app');
+    if (localStorage.getItem(PLATFORM_KEY) === 'android_app') return 'android_app';
+  } catch {
+    // sem localStorage: segue para as outras checagens
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  return standalone ? 'pwa' : 'web';
+})();
+
 // Identifica o conteúdo da fase (FNV-1a): a mesma posição com outra fase vira outro hash.
 function levelHash(level: Level): string {
   const text = JSON.stringify({ w: level.w, h: level.h, cells: level.cells, start: level.start });
@@ -94,6 +109,7 @@ export function setupAnalytics(game: Game, dev: boolean): void {
       disable_external_dependency_loading: true,
     });
     ph = posthog;
+    posthog.register({ platform });
     if (internal) posthog.register({ is_internal: true });
     const name = playerName();
     if (name) posthog.identify(playerId(), { name });
@@ -136,6 +152,7 @@ export function setupAnalytics(game: Game, dev: boolean): void {
       resets,
       build: BUILD,
       is_internal: internal,
+      platform,
       ...perfStats(),
     };
   };
